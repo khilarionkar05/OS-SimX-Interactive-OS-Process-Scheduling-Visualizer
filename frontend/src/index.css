@@ -627,6 +627,31 @@ nav {
   border-color: var(--accent-start);
 }
 
+/* Time Quantum Input */
+.tq-control {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  animation: fadeUp 200ms ease both;
+}
+
+.tq-input {
+  background: rgba(10, 16, 34, 0.85);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  font-size: 0.92rem;
+  font-family: var(--font-mono);
+  color: var(--text-primary);
+  outline: none;
+  transition: border-color 0.25s, box-shadow 0.25s;
+}
+
+.tq-input:focus {
+  border-color: var(--accent-start);
+  box-shadow: 0 0 0 3px rgba(99, 102, 241, 0.15);
+}
+
 .btn-run-algo {
   border: none;
   border-radius: var(--radius-sm);
@@ -873,6 +898,10 @@ nav {
 
 .highlight-purple {
   color: #c084fc;
+}
+
+.highlight-amber {
+  color: var(--amber);
 }
 
 /* Timeline Chips */

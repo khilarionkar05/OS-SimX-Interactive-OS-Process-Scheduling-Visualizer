@@ -285,6 +285,144 @@ function calculatePriority(procList) {
   }
 }
 
+/* ── Preemptive Round Robin (RR) Scheduling Algorithm ── */
+function calculateRoundRobin(procList, timeQuantum = 2) {
+  if (!procList || procList.length === 0) return null
+  const tq = Math.max(1, Number(timeQuantum) || 2)
+
+  // 1. Prepare copy of processes with tracking fields
+  const procs = procList.map((p, index) => ({
+    ...p,
+    _origIndex: index,
+    remainingTime: p.burstTime,
+    startTime: null,
+    completionTime: null,
+    turnaroundTime: null,
+    waitingTime: null,
+    responseTime: null,
+    status: 'NEW',
+  }))
+
+  // Sort unarrived by arrivalTime, then _origIndex
+  let unarrived = [...procs].sort((a, b) => {
+    if (a.arrivalTime !== b.arrivalTime) return a.arrivalTime - b.arrivalTime
+    return a._origIndex - b._origIndex
+  })
+
+  let readyQueue = []
+  let currentTime = 0
+  const timeline = []
+  let completedCount = 0
+  const totalProcesses = procs.length
+  let lastPid = null
+  let contextSwitches = 0
+  let isFirstProcessAssigned = false
+
+  // Initial enqueue of processes arriving at currentTime (0)
+  while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+    const p = unarrived.shift()
+    p.status = 'READY'
+    readyQueue.push(p)
+  }
+
+  while (completedCount < totalProcesses) {
+    if (readyQueue.length === 0) {
+      if (unarrived.length > 0) {
+        const nextArrival = unarrived[0].arrivalTime
+        if (nextArrival > currentTime) {
+          timeline.push({
+            pid: 'IDLE',
+            start: currentTime,
+            end: nextArrival,
+            isIdle: true,
+          })
+          currentTime = nextArrival
+        }
+        while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+          const p = unarrived.shift()
+          p.status = 'READY'
+          readyQueue.push(p)
+        }
+      } else {
+        break
+      }
+    }
+
+    if (readyQueue.length === 0) continue
+
+    const currentProcess = readyQueue.shift()
+
+    // Context switch tracking
+    if (!isFirstProcessAssigned) {
+      isFirstProcessAssigned = true
+      lastPid = currentProcess.pid
+    } else {
+      if (lastPid !== currentProcess.pid) {
+        contextSwitches++
+        lastPid = currentProcess.pid
+      }
+    }
+
+    // Set first response/start time
+    if (currentProcess.startTime === null) {
+      currentProcess.startTime = currentTime
+      currentProcess.responseTime = currentTime - currentProcess.arrivalTime
+    }
+
+    const execTime = Math.min(tq, currentProcess.remainingTime)
+    const segStart = currentTime
+    const segEnd = currentTime + execTime
+
+    timeline.push({
+      pid: currentProcess.pid,
+      start: segStart,
+      end: segEnd,
+      isIdle: false,
+    })
+
+    currentProcess.remainingTime -= execTime
+    currentTime = segEnd
+
+    // Newly arrived processes enter ready queue before the preempted process is re-queued
+    while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+      const p = unarrived.shift()
+      p.status = 'READY'
+      readyQueue.push(p)
+    }
+
+    if (currentProcess.remainingTime > 0) {
+      currentProcess.status = 'READY'
+      readyQueue.push(currentProcess)
+    } else {
+      currentProcess.completionTime = currentTime
+      currentProcess.turnaroundTime = currentProcess.completionTime - currentProcess.arrivalTime
+      currentProcess.waitingTime = currentProcess.turnaroundTime - currentProcess.burstTime
+      currentProcess.status = 'COMPLETED'
+      completedCount++
+    }
+  }
+
+  // Restore original ordering
+  procs.sort((a, b) => a._origIndex - b._origIndex)
+  procs.forEach((p) => delete p._origIndex)
+
+  const n = procs.length
+  const totalWT = procs.reduce((acc, p) => acc + p.waitingTime, 0)
+  const totalTAT = procs.reduce((acc, p) => acc + p.turnaroundTime, 0)
+  const totalRT = procs.reduce((acc, p) => acc + p.responseTime, 0)
+
+  return {
+    processes: procs,
+    timeline,
+    metrics: {
+      avgWaitingTime: (totalWT / n).toFixed(2),
+      avgTurnaroundTime: (totalTAT / n).toFixed(2),
+      avgResponseTime: (totalRT / n).toFixed(2),
+      contextSwitches,
+    },
+  }
+}
+
 function App() {
   /* ── Process Manager State ── */
   const [processes, setProcesses] = useState([])
@@ -297,6 +435,7 @@ function App() {
   /* ── Scheduling State ── */
   const [selectedAlgorithm, setSelectedAlgorithm] = useState('FCFS')
   const [lastExecutedAlgo, setLastExecutedAlgo] = useState('')
+  const [timeQuantum, setTimeQuantum] = useState(2)
   const [timeline, setTimeline] = useState([])
   const [metrics, setMetrics] = useState(null)
 
@@ -376,6 +515,15 @@ function App() {
       setError('Please add at least one process or load the example.')
       return
     }
+
+    if (selectedAlgorithm === 'Round Robin') {
+      const tqNum = Number(timeQuantum)
+      if (isNaN(tqNum) || tqNum <= 0) {
+        setError('Time Quantum must be a positive number greater than 0.')
+        return
+      }
+    }
+
     setError('')
 
     let result = null
@@ -385,6 +533,8 @@ function App() {
       result = calculateSJF(processes)
     } else if (selectedAlgorithm === 'Priority') {
       result = calculatePriority(processes)
+    } else if (selectedAlgorithm === 'Round Robin') {
+      result = calculateRoundRobin(processes, timeQuantum)
     }
 
     if (result) {
@@ -554,7 +704,24 @@ function App() {
                   <option value="FCFS">FCFS (First Come First Serve)</option>
                   <option value="SJF">SJF (Shortest Job First)</option>
                   <option value="Priority">Priority (Non-Preemptive)</option>
+                  <option value="Round Robin">Round Robin (Preemptive)</option>
                 </select>
+
+                {selectedAlgorithm === 'Round Robin' && (
+                  <div className="tq-control">
+                    <label className="algo-select-label" htmlFor="tq-input">Time Quantum</label>
+                    <input
+                      id="tq-input"
+                      type="number"
+                      min="1"
+                      placeholder="2"
+                      className="tq-input"
+                      value={timeQuantum}
+                      onChange={(e) => setTimeQuantum(e.target.value)}
+                    />
+                  </div>
+                )}
+
                 <button
                   type="button"
                   className="btn-run-algo"
@@ -664,6 +831,12 @@ function App() {
                     <span className="metric-label">Average Response Time</span>
                     <span className="metric-val highlight-purple">{metrics.avgResponseTime}</span>
                   </div>
+                  {metrics.contextSwitches !== undefined && (
+                    <div className="metric-row">
+                      <span className="metric-label">Context Switches</span>
+                      <span className="metric-val highlight-amber">{metrics.contextSwitches}</span>
+                    </div>
+                  )}
                 </div>
               </div>
 
@@ -774,7 +947,7 @@ function App() {
             <div className="status-icon">🚀</div>
             <div>
               <h2 className="status-title">Scheduling Engine</h2>
-              <p className="status-label">FCFS &bull; SJF &bull; Priority Active &bull; More Coming Next</p>
+              <p className="status-label">FCFS &bull; SJF &bull; Priority &bull; Round Robin Active</p>
             </div>
           </div>
         </section>
