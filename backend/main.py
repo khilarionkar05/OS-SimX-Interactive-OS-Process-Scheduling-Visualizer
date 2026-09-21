@@ -1,7 +1,11 @@
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
-app = FastAPI()
+app = FastAPI(
+    title="OS-SimX API",
+    description="Operating System Process Scheduling Simulation API",
+    version="1.0.0",
+)
 
 app.add_middleware(
     CORSMiddleware,
@@ -15,9 +19,11 @@ app.add_middleware(
 )
 
 
+@app.get("/")
+def root():
+    return {"message": "OS-SimX API is running"}
+
+
 @app.get("/api/health")
 def health_check():
-    return {
-        "status": "ok",
-        "project": "OS-SimX",
-    }
+    return {"status": "ok", "project": "OS-SimX"}
