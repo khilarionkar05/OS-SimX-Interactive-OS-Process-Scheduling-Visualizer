@@ -1,763 +1,345 @@
-<div align="center">
+# 🖥️ OS-SimX
 
-# ⚡ OS-SimX
+## Interactive Operating System Process Scheduling & Visualization Platform
 
-### Interactive Operating System Process Scheduling & Visualization Platform
+OS-SimX is an educational web application designed to help students, instructors, and developers explore, simulate, and visualize CPU process scheduling algorithms in real time. Rather than relying solely on static formulas and manual calculations, OS-SimX provides a dynamic, interactive environment where process state transitions, queue behaviors, Gantt charts, and performance metrics are updated live as time progresses.
 
-**See how the CPU thinks. Watch processes compete. Visualize every scheduling decision.**
-
-<br>
-
-[![React](https://img.shields.io/badge/Frontend-React-61DAFB?style=for-the-badge&logo=react&logoColor=black)](https://react.dev/)
-[![Vite](https://img.shields.io/badge/Build-Vite-646CFF?style=for-the-badge&logo=vite&logoColor=white)](https://vite.dev/)
-[![FastAPI](https://img.shields.io/badge/Backend-FastAPI-009688?style=for-the-badge&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
-[![Python](https://img.shields.io/badge/Python-3.x-3776AB?style=for-the-badge&logo=python&logoColor=white)](https://www.python.org/)
-[![OS](https://img.shields.io/badge/Domain-Operating%20Systems-111827?style=for-the-badge)](#)
-
-<br>
-
-### 🎓 Operating Systems Mini Project
-
-</div>
+[![React](https://img.shields.io/badge/Frontend-React%2018-61DAFB?style=flat-square&logo=react&logoColor=black)](https://react.dev/)
+[![Vite](https://img.shields.io/badge/Build%20Tool-Vite-646CFF?style=flat-square&logo=vite&logoColor=white)](https://vite.dev/)
+[![JavaScript](https://img.shields.io/badge/Language-JavaScript%20ES6+-F7DF1E?style=flat-square&logo=javascript&logoColor=black)](https://developer.mozilla.org/en-US/docs/Web/JavaScript)
+[![Python](https://img.shields.io/badge/Backend-Python%203-3776AB?style=flat-square&logo=python&logoColor=white)](https://www.python.org/)
+[![FastAPI](https://img.shields.io/badge/Framework-FastAPI-009688?style=flat-square&logo=fastapi&logoColor=white)](https://fastapi.tiangolo.com/)
+[![License](https://img.shields.io/badge/License-MIT-green?style=flat-square)](LICENSE)
 
 ---
 
-## 🧠 What is OS-SimX?
+## 🚀 Live Demo
 
-Imagine you are the **CPU**.
+The application is deployed and accessible online:
 
-You have multiple processes waiting for your attention.
+👉 **[🌐 Open Live OS-SimX Platform](https://os-simx.onrender.com/)**
 
-```text
-             ┌──────────────┐
-             │    CPU       │
-             │      ⚡      │
-             └──────┬───────┘
-                    │
-             Who runs next?
-                    │
-        ┌───────────┼───────────┐
-        ↓           ↓           ↓
-      P1 🟡       P2 🔵       P3 🟢
-      AT: 0       AT: 1       AT: 2
-      BT: 7       BT: 4       BT: 5
-```
-
-**OS-SimX** is a web-based CPU scheduling simulator that lets you actually **see the scheduling process happen**.
-
-Instead of manually solving:
-
-```text
-Arrival Time
-      +
-Burst Time
-      ↓
-Confusing calculations
-      ↓
-Gantt Chart
-```
-
-OS-SimX turns it into:
-
-```text
-INPUT
-  ↓
-SCHEDULER
-  ↓
-READY QUEUE
-  ↓
-CPU
-  ↓
-EXECUTION
-  ↓
-GANTT CHART
-  ↓
-METRICS
-```
+> **Note**: The entire application (FastAPI backend + production-built React frontend) is deployed on Render as a unified single-service web application.
 
 ---
 
-# ⚡ The Core Idea
+## 📌 Project Overview
 
-> **Don't just calculate the schedule. Watch the schedule happen.**
+Process scheduling is a foundational concept in Operating Systems, determining how the CPU allocates execution time among competing processes. Learning scheduling through textbook diagrams can make it difficult to visualize dynamic events such as preemptions, queue arrivals, and time quantum expirations.
 
-OS-SimX focuses on the **decision-making process of CPU scheduling**.
-
-You provide:
-
-```text
-P1 → Arrival: 0 | Burst: 7
-P2 → Arrival: 1 | Burst: 4
-P3 → Arrival: 2 | Burst: 5
-P4 → Arrival: 3 | Burst: 2
-```
-
-Then choose:
-
-```text
-┌─────────────────────────┐
-│   SELECT SCHEDULER      │
-├─────────────────────────┤
-│  ○ FCFS                 │
-│  ○ SJF                  │
-│  ○ SRTF                 │
-│  ○ Priority             │
-│  ● Round Robin          │
-└─────────────────────────┘
-```
-
-And let OS-SimX do the scheduling.
+**OS-SimX solves this problem by providing an interactive visual laboratory where users can:**
+- Create, configure, and manage custom process datasets.
+- Experiment with both non-preemptive and preemptive scheduling algorithms.
+- Watch step-by-step CPU execution and live process state transitions (`NEW`, `READY`, `RUNNING`, `COMPLETED`).
+- Observe real-time Ready Queue changes and context switches.
+- Inspect dynamic Gantt charts and comprehensive performance analytics.
+- Run multi-algorithm comparison benchmarks on the exact same dataset.
 
 ---
 
-# 🖥️ Simulation Concept
+## 🎯 Objectives
 
-```text
-                    OS-SimX ENGINE
-
-                         ⚙️
-                         │
-                         ▼
-
-              ┌─────────────────────┐
-              │    READY QUEUE      │
-              ├─────────────────────┤
-              │ P2 → P3 → P4 → P1 │
-              └──────────┬──────────┘
-                         │
-                         ▼
-                 ┌───────────────┐
-                 │      CPU      │
-                 │      ⚡       │
-                 │     P2        │
-                 └───────┬───────┘
-                         │
-                         ▼
-                    EXECUTION
-                         │
-                         ▼
-                   GANTT CHART
-```
-
-The queue and CPU state change according to the selected scheduling algorithm.
+- **Demystify CPU Scheduling**: Provide clear, visual representations of how algorithms make scheduling decisions.
+- **Visualize Process Lifecycles**: Track processes as they move through New, Ready, Running, and Completed states.
+- **Step-by-Step Simulation**: Allow users to pause, step forward unit-by-unit, and adjust simulation speeds.
+- **Quantitative Performance Analysis**: Calculate and display core scheduling metrics (Turnaround Time, Waiting Time, Response Time, CPU Utilization, Throughput, and Context Switches).
+- **Comparative Benchmarking**: Benchmark multiple scheduling policies against identical process workloads to evaluate trade-offs.
 
 ---
 
-# 🚦 Scheduling Algorithms
+## ⚙️ Key Features
 
-| Algorithm | Mode | What OS-SimX Demonstrates |
+### 1. Process Management
+- **Add Process**: Custom Arrival Time ($AT \ge 0$), Burst Time ($BT \ge 1$), Priority ($Pr \ge 0$), and Queue assignment (`High` / `Low`).
+- **Auto PID Generation**: Automatically indexes processes ($P_1, P_2, P_3, \dots$).
+- **Process List Table**: Displays live process status tags, queue badges, and parameter values with individual deletion support.
+- **Load Example**: Preloads a curated sample dataset with mixed arrival times, burst lengths, and priorities.
+- **Clear All**: Resets the process workspace instantly.
+- **Form Validation**: Protects against invalid inputs (e.g. negative numbers, empty burst times, non-integer values).
+
+### 2. Scheduling Algorithms (7 Implemented Policies)
+| Algorithm | Type | Description |
 |---|---|---|
-| 🟢 FCFS | Non-Preemptive | Arrival-order scheduling |
-| 🔵 SJF | Non-Preemptive | Shortest available job |
-| 🟣 SRTF | Preemptive | Shortest remaining execution |
-| 🟠 Priority | Preemptive / Non-Preemptive | Priority-based selection |
-| 🔴 Round Robin | Preemptive | Time-quantum scheduling |
-| 🟡 MLQ | Queue-Based | Multiple scheduling queues |
-| ⚡ MLFQ | Preemptive | Dynamic queue movement |
+| **FCFS** (First Come, First Served) | Non-Preemptive | Processes are executed strictly in order of their arrival time. |
+| **SJF** (Shortest Job First) | Non-Preemptive | Selects the arrived process with the smallest CPU burst time. |
+| **SRTF** (Shortest Remaining Time First) | Preemptive | Preemptive version of SJF; preempts running job if an arriving process has a shorter remaining burst. |
+| **Priority Scheduling** | Non-Preemptive | Executes arrived processes with the highest priority first (lower numerical value = higher priority). |
+| **Round Robin (RR)** | Preemptive | Allocates a fixed Time Quantum ($TQ$) per process in cyclical FIFO rotation. |
+| **MLQ** (Multilevel Queue) | Queue-Based | Two static queues: High Priority Queue runs Round Robin ($TQ$), Low Priority Queue runs FCFS. High priority strictly preempts low priority. |
+| **MLFQ** (Multilevel Feedback Queue) | Dynamic Preemptive | Dynamic two-level feedback model: New jobs start in Q1 (RR with $TQ=2$). Jobs that exhaust their quantum are demoted to Q2 (FCFS). Q1 preempts Q2. |
+
+### 3. Interactive CPU Simulation & Visualization
+- **Simulation Controls**:
+  - `▶ Start` / `⏸ Pause`: Toggle continuous real-time execution.
+  - `⏭ Step`: Advance the simulation by exactly one time unit ($t \to t+1$) to inspect individual scheduling decisions.
+  - `↻ Reset`: Reset simulation clock back to $t=0$.
+  - **Simulation Speed Selector**: Switch between `Slow` (1500ms), `Normal` (800ms), and `Fast` (300ms) execution intervals.
+- **Live CPU Block**: Visualizes the active CPU state (`RUNNING`, `IDLE`, `COMPLETED`, `STANDBY`), active PID, current clock time, and remaining burst duration.
+- **Ready Queue Visualizer**: Dynamically renders processes in arrival sequence waiting for CPU allocation ($P_i \to P_j \to \dots$).
+- **Process States Panel**: Groups and displays process chips across four distinct state columns:
+  - `NEW`: Processes not yet arrived at current time $t$.
+  - `READY`: Processes that have arrived and are waiting in the queue.
+  - `RUNNING`: The single process currently executing on the CPU.
+  - `COMPLETED`: Processes that have finished execution with recorded completion time ($CT$).
+
+### 4. Visual Gantt Chart & Timeline
+- **Dynamic Gantt Chart**: Automatically renders execution blocks with custom color gradients per process.
+- **Active Segment Glowing**: Highlights the active execution block in synchronization with the simulation clock.
+- **CPU Idle Blocks**: Visually demarcates idle periods when no processes have arrived.
+- **Time Axis Scale**: Clear start and finish timestamp tick markers ($0, 1, 2, \dots, n$).
+- **Execution Timeline Chips**: Summary list of sequential CPU time intervals ($P_i: \text{start} \to \text{end}$).
+
+### 5. Scheduling Metrics & Process Table
+- **Performance Summary Cards**:
+  - **Average Waiting Time**: $\text{Avg } WT = \frac{1}{n} \sum (TAT - BT)$
+  - **Average Turnaround Time**: $\text{Avg } TAT = \frac{1}{n} \sum (CT - AT)$
+  - **Average Response Time**: $\text{Avg } RT = \frac{1}{n} \sum (\text{First Start} - AT)$
+  - **CPU Utilization**: $\frac{\text{Busy CPU Time}}{\text{Total Simulation Time}} \times 100\%$
+  - **Throughput**: $\frac{\text{Completed Processes}}{\text{Total Simulation Time}}$
+  - **Context Switches**: Total process preemption and switch count.
+- **Process-Level Metrics Table**: Per-process breakdown showing PID, Queue, Arrival Time, Burst Time, Start Time, Completion Time, Waiting Time, Turnaround Time, and Response Time.
+
+### 6. Multi-Algorithm Comparison Suite
+- **One-Click Benchmark**: Runs the current process dataset across FCFS, SJF, Priority, Round Robin, and SRTF simultaneously.
+- **Side-by-Side Comparison Table**: Displays Average Waiting Time, Average Turnaround Time, and Total Context Switches for each algorithm.
+- **Animated Comparative Bars**: Visual bar chart comparing relative Average Waiting and Turnaround times across algorithms.
 
 ---
 
-# 🎮 Scheduling Playground
-
-OS-SimX is designed like a small **CPU laboratory**.
-
-### You control:
+## 🧠 How OS-SimX Works
 
 ```text
-┌───────────────────────────────────────┐
-│           SIMULATION CONTROL          │
-├───────────────────────────────────────┤
-│                                       │
-│   ▶ START     ⏸ PAUSE     ⏩ STEP    │
-│                                       │
-│   ↻ RESET                 ⚡ SPEED    │
-│                                       │
-└───────────────────────────────────────┘
-```
-
-### Step Mode
-
-Instead of watching everything at once:
-
-```text
-STEP 01
-   ↓
-P1 enters READY queue
-
-STEP 02
-   ↓
-CPU selects P1
-
-STEP 03
-   ↓
-P2 arrives
-
-STEP 04
-   ↓
-Scheduler evaluates processes
-
-STEP 05
-   ↓
-CPU changes process
-```
-
-This makes the scheduling decision visible.
-
----
-
-# 📊 Gantt Chart
-
-The final execution timeline is generated dynamically.
-
-Example:
-
-```text
-TIME →
-
-0        2        5        7        10
-│   P1   │   P2   │   P3   │   P4   │
-└────────┴────────┴────────┴────────┘
-```
-
-The chart is not hard-coded.
-
-It is generated from the actual scheduling result.
-
----
-
-# 📈 What Does OS-SimX Calculate?
-
-Every simulation can produce:
-
-```text
-┌─────────────────────────────────┐
-│        PROCESS METRICS          │
-├─────────────────────────────────┤
-│ Completion Time                 │
-│ Turnaround Time                 │
-│ Waiting Time                    │
-│ Response Time                   │
-│                                 │
-│ Average Waiting Time            │
-│ Average Turnaround Time         │
-│ Average Response Time           │
-│                                 │
-│ CPU Utilization                 │
-│ Throughput                      │
-│ Context Switches                │
-└─────────────────────────────────┘
-```
-
-### Core formulas
-
-```text
-Turnaround Time
-
-TAT = CT - AT
-```
-
-```text
-Waiting Time
-
-WT = TAT - BT
-```
-
-```text
-Response Time
-
-RT = First CPU Start - AT
+1. INPUT PROCESSES ──► Define Arrival Time, Burst Time, Priority & Queue (or Load Example)
+       │
+2. SELECT ALGORITHM ─► Choose FCFS, SJF, SRTF, Priority, Round Robin, MLQ, or MLFQ
+       │
+3. RUN SIMULATOR ────► Simulation Engine computes timeline & event queue
+       │
+4. INTERACTIVE STEP ─► Control clock progression (Play, Pause, Step, Adjust Speed)
+       │
+5. LIVE VISUALS ─────► CPU Block, Ready Queue & Process State columns update at each tick
+       │
+6. GANTT & METRICS ──► Timeline renders visually; Turnaround, Waiting & Response times displayed
+       │
+7. BENCHMARK ────────► Click "Compare Algorithms" to evaluate trade-offs on the same dataset
 ```
 
 ---
 
-# 🔬 Under the Hood
+## 🖼️ Application Interface
 
-OS-SimX follows a simple pipeline:
+1. **Header & Navigation**: Sticky navbar with brand logo, quick section jump links, and clean light-theme styling.
+2. **Hero Dashboard**: Overview introducing core capabilities with key system stat indicators.
+3. **Interactive Simulation Studio**: Central simulation canvas featuring the CPU block, clock timer, playback buttons, Ready Queue, and Process State columns.
+4. **Process Manager**: Split card featuring the process creation form (with Time Quantum and MLQ/MLFQ controls) and the live Processes table.
+5. **Algorithm Comparison Section**: Multi-algorithm benchmarking table and comparative bar charts.
+6. **Results & Gantt Dashboard**: 6-card metrics overview, full process-level metrics table, execution timeline chips, and the scrollable Gantt chart.
+7. **Algorithm Reference Cards**: Quick educational descriptions of all 7 scheduling policies.
+
+---
+
+## 🛠️ Technology Stack
+
+| Layer | Technology | Purpose |
+|---|---|---|
+| **Frontend Framework** | React 18 | Declarative component UI and reactive state management |
+| **Build Tool** | Vite | Ultra-fast build pipeline, module bundling, and local dev server |
+| **Language (Frontend)** | JavaScript (ES6+) | Application logic, scheduling algorithms, and simulation engine |
+| **Styling** | Vanilla CSS3 | Custom light-theme design system, CSS Grid/Flexbox layouts, animations |
+| **Backend Framework** | FastAPI | High-performance Python web framework for REST API and asset serving |
+| **Language (Backend)** | Python 3 | Backend server runtime |
+| **ASGI Server** | Uvicorn | Production ASGI server implementation |
+| **Deployment** | Render | Cloud hosting as a single unified web service |
+
+---
+
+## 🏗️ Project Architecture
 
 ```text
-                  USER
-                   │
-                   ▼
-             PROCESS INPUT
-                   │
-                   ▼
-            INPUT VALIDATION
-                   │
-                   ▼
-          ┌──────────────────┐
-          │    SCHEDULER     │
-          └────────┬─────────┘
-                   │
-       ┌───────────┼───────────┐
-       ▼           ▼           ▼
-      FCFS        SJF          RR
-       │           │           │
-       └───────────┼───────────┘
-                   ▼
-            EXECUTION EVENTS
-                   │
-                   ▼
-              GANTT DATA
-                   │
-                   ▼
-              METRICS ENGINE
-                   │
-                   ▼
-             JSON RESPONSE
-                   │
-                   ▼
-            REACT VISUALIZER
+┌────────────────────────────────────────────────────────┐
+│                   Web Browser                          │
+│                                                        │
+│   ┌────────────────────────────────────────────────┐   │
+│   │           React 18 Single Page App             │   │
+│   │                                                │   │
+│   │  • Process Manager    • Scheduling Engine      │   │
+│   │  • CPU Visualizer     • Simulation Clock       │   │
+│   │  • Ready Queue        • Gantt Chart            │   │
+│   │  • Process States     • Comparison Benchmark   │   │
+│   └───────────────────────┬────────────────────────┘   │
+└───────────────────────────┼────────────────────────────┘
+                            │ HTTP Requests
+                            ▼
+┌────────────────────────────────────────────────────────┐
+│                FastAPI Backend (Python)                │
+│                                                        │
+│   • GET /api/health           ──► Health Check JSON    │
+│   • GET /assets/*             ──► Static JS / CSS / UI │
+│   • GET /{full_path:path}     ──► SPA index.html Catch │
+└────────────────────────────────────────────────────────┘
 ```
 
 ---
 
-# 🧩 Minimal Architecture
-
-OS-SimX intentionally avoids unnecessary complexity.
+## 📁 Project Structure
 
 ```text
-OS-SimX/
-│
+OS-SimX-Interactive-OS-Process-Scheduling-Visualizer/
 ├── backend/
-│   ├── main.py
-│   └── requirements.txt
-│
+│   ├── main.py                 # FastAPI app, API endpoints & SPA static file serving
+│   └── requirements.txt        # Python dependencies (fastapi, uvicorn)
 ├── frontend/
 │   ├── src/
-│   │   ├── App.jsx
-│   │   ├── main.jsx
-│   │   └── index.css
-│   │
-│   ├── package.json
-│   └── vite.config.js
-│
-└── README.md
-```
-
-### Why so small?
-
-Because this is a **mini-project**.
-
-The goal is:
-
-```text
-Less files
-    ↓
-Less complexity
-    ↓
-Easier debugging
-    ↓
-Easier viva explanation
-    ↓
-Faster development
+│   │   ├── App.jsx             # Main React application, schedulers & visualizer components
+│   │   ├── index.css           # Design tokens, responsive grid & light-theme CSS styles
+│   │   └── main.jsx            # React root mount entry point
+│   ├── index.html              # Frontend HTML entry point
+│   ├── package.json            # Node.js dependencies and Vite build scripts
+│   └── vite.config.js          # Vite configuration with React plugin
+├── .gitignore                  # Git ignore rules for node_modules, dist, __pycache__, etc.
+└── README.md                   # Project documentation
 ```
 
 ---
 
-# 🛠️ Tech Stack
+## 🔌 Backend API
 
-```text
-┌─────────────────────────────────────┐
-│              OS-SimX                │
-├─────────────────────────────────────┤
-│                                     │
-│  Frontend                           │
-│  React + Vite + CSS                 │
-│                                     │
-│  Backend                            │
-│  Python + FastAPI                   │
-│                                     │
-│  Communication                      │
-│  REST API + JSON                    │
-│                                     │
-│  Testing                            │
-│  Pytest                             │
-│                                     │
-└─────────────────────────────────────┘
-```
+The FastAPI backend provides health verification and serves the bundled React frontend:
 
----
-
-# 🔌 API
-
-### Health Check
-
+### Health Check Endpoint
 ```http
 GET /api/health
 ```
 
-Response:
-
+**Response (`200 OK`)**:
 ```json
 {
-  "status": "ok"
+  "status": "ok",
+  "project": "OS-SimX"
 }
 ```
 
-### Simulation
+### Single-Page Application (SPA) Serving
+- `GET /`: Serves `frontend/dist/index.html`.
+- `GET /assets/*`: Serves compiled CSS and JS assets from `frontend/dist/assets/`.
+- `GET /{full_path:path}`: Serves `index.html` for client-side navigation routes (e.g. `/simulator`, `/algorithms`, `/comparison`), while returning a `404` JSON error for invalid `/api/*` requests.
 
-```http
-POST /api/scheduling/simulate
-```
+---
 
-Example:
+## 💻 Local Installation & Setup
 
-```json
-{
-  "algorithm": "ROUND_ROBIN",
-  "time_quantum": 2,
-  "processes": [
-    {
-      "pid": "P1",
-      "arrival_time": 0,
-      "burst_time": 7,
-      "priority": 2
-    },
-    {
-      "pid": "P2",
-      "arrival_time": 1,
-      "burst_time": 4,
-      "priority": 1
-    }
-  ]
-}
+### Prerequisites
+- **Node.js** (v18 or higher) & **npm**
+- **Python** (v3.10 or higher) & **pip**
+- **Git**
+
+---
+
+### Step 1: Clone the Repository
+```bash
+git clone https://github.com/khilarionkar05/OS-SimX-Interactive-OS-Process-Scheduling-Visualizer.git
+cd OS-SimX-Interactive-OS-Process-Scheduling-Visualizer
 ```
 
 ---
 
-# 🚀 Quick Start
-
-## 1. Clone
-
+### Step 2: Backend Setup
 ```bash
-git clone https://github.com/YOUR-USERNAME/OS-SimX.git
-cd OS-SimX
-```
-
----
-
-## 2. Start Backend
-
-```bash
+# Navigate to the backend directory
 cd backend
-```
 
-Create virtual environment:
-
-```bash
+# Create a virtual environment (optional but recommended)
 python -m venv venv
-```
 
-### Windows
-
-```bash
+# Activate virtual environment:
+# On Windows:
 venv\Scripts\activate
-```
+# On macOS / Linux:
+# source venv/bin/activate
 
-### Linux / macOS
-
-```bash
-source venv/bin/activate
-```
-
-Install dependencies:
-
-```bash
+# Install dependencies
 pip install -r requirements.txt
+
+# Start the FastAPI server
+uvicorn main:app --reload --port 8000
 ```
-
-Run:
-
-```bash
-uvicorn main:app --reload
-```
-
-Backend:
-
-```text
-http://127.0.0.1:8000
-```
-
-Swagger:
-
-```text
-http://127.0.0.1:8000/docs
-```
+Backend API will be accessible at `http://127.0.0.1:8000` (Docs at `http://127.0.0.1:8000/docs`).
 
 ---
 
-## 3. Start Frontend
-
-Open another terminal:
-
+### Step 3: Frontend Setup (Separate Terminal)
 ```bash
+# Navigate to the frontend directory
 cd frontend
-```
 
-Install:
-
-```bash
+# Install npm dependencies
 npm install
-```
 
-Run:
-
-```bash
+# Start the Vite development server
 npm run dev
 ```
-
-Frontend:
-
-```text
-http://localhost:5173
-```
+Frontend development server will open at `http://localhost:5173`.
 
 ---
 
-# 🧪 Example Simulation
+### Step 4: Production Build & Single-Service Testing
+To test the single-service setup locally (how Render runs the app):
+```bash
+# Build frontend bundle
+cd frontend
+npm run build
 
-### Input
-
-```text
-┌─────┬────┬────┬──────────┐
-│ PID │ AT │ BT │ Priority │
-├─────┼────┼────┼──────────┤
-│ P1  │ 0  │ 7  │    2     │
-│ P2  │ 1  │ 4  │    1     │
-│ P3  │ 2  │ 5  │    3     │
-│ P4  │ 3  │ 2  │    2     │
-└─────┴────┴────┴──────────┘
+# Start FastAPI from project root
+cd ..
+uvicorn backend.main:app --host 0.0.0.0 --port 8000
 ```
-
-### Select
-
-```text
-Algorithm: Round Robin
-Time Quantum: 2
-```
-
-### OS-SimX
-
-```text
-INPUT
-  ↓
-READY QUEUE
-  ↓
-CPU
-  ↓
-TIME QUANTUM
-  ↓
-PREEMPTION
-  ↓
-READY QUEUE
-  ↓
-CPU
-  ↓
-...
-  ↓
-PROCESS COMPLETION
-```
-
-### Output
-
-```text
-Gantt Chart
-+
-Process Metrics
-+
-CPU Statistics
-+
-Scheduling Timeline
-```
+Open `http://localhost:8000` to access the full application served directly through FastAPI.
 
 ---
 
-# 📚 OS Concepts Covered
+## 💡 Usage Workflow Guide
 
-### Primary
-
-```text
-CPU Scheduling
-Process Scheduling
-Ready Queue
-Process States
-Context Switching
-Preemption
-Scheduling Metrics
-```
-
-### Additional
-
-```text
-Threads
-Deadlocks
-Banker's Algorithm
-Process Synchronization
-```
-
-The additional topics are extensions. The core project remains **CPU Process Scheduling**.
+1. **Add Processes**:
+   - Enter Arrival Time, Burst Time, Priority, and Queue assignment in the **Add Process** form, then click **+ Add Process** (or simply click **📋 Load Example**).
+2. **Choose an Algorithm**:
+   - Select an algorithm from the dropdown (e.g. *Round Robin*).
+   - If *Round Robin* or *MLQ* is selected, set the desired **Time Quantum** (default is $2$).
+3. **Run Simulation**:
+   - Click **▶ Run [Algorithm]** to calculate the schedule.
+4. **Step Through Simulation**:
+   - Use **▶ Start**, **⏸ Pause**, or **⏭ Step** to observe the simulation step-by-step.
+   - Watch the **CPU Visualizer**, **Ready Queue**, and **Process States** update as the clock advances.
+5. **Inspect Performance Metrics**:
+   - Review Average Waiting Time, Turnaround Time, Response Time, CPU Utilization, and Context Switches in the metrics dashboard.
+   - Examine individual process start, finish, and wait times in the table.
+6. **Compare Scheduling Policies**:
+   - Click **⚖ Compare Algorithms** to benchmark all algorithms on the same process dataset.
 
 ---
 
-# 🗺️ Development Roadmap
+## 🔮 Future Scope
 
-```text
-                    OS-SimX
-                       │
-                       ▼
-              ┌────────────────┐
-              │ Project Setup  │
-              └───────┬────────┘
-                      ▼
-              Process Manager
-                      │
-                      ▼
-                    FCFS
-                      │
-                      ▼
-                    SJF
-                      │
-                      ▼
-                  Priority
-                      │
-                      ▼
-                Round Robin
-                      │
-                      ▼
-                    SRTF
-                      │
-                      ▼
-               Visualization
-                      │
-                      ▼
-               Comparison
-                      │
-                      ▼
-                 MLQ / MLFQ
-                      │
-                      ▼
-              Optional OS Labs
-```
+- **Advanced Real-Time Schedulers**: Implementation of Earliest Deadline First (EDF) and Rate Monotonic Scheduling (RMS).
+- **Starvation & Aging Visualizer**: Visual simulation of priority aging to demonstrate starvation prevention.
+- **Memory Management Integration**: Visualization of Paging, Virtual Memory, and Page Replacement Algorithms (FIFO, LRU, Optimal).
+- **Disk Scheduling Module**: Interactive visualization for FCFS, SSTF, SCAN, C-SCAN, LOOK, and C-LOOK disk arm scheduling.
+- **Data Export**: Export Gantt charts and performance reports as downloadable PDF / CSV files.
 
 ---
 
-# 🎯 MVP
+## 🎓 Academic / Project Information
 
-The first stable version focuses on:
-
-```text
-✓ Process Input
-✓ Process Validation
-✓ FCFS
-✓ SJF
-✓ Priority
-✓ Round Robin
-✓ Gantt Chart
-✓ Waiting Time
-✓ Turnaround Time
-✓ Response Time
-✓ Ready Queue
-✓ CPU Visualization
-✓ Start / Pause / Step / Reset
-```
-
-Advanced features will be added only after the core scheduler is stable.
-
----
-
-# 🧠 Design Philosophy
-
-OS-SimX follows three simple rules:
-
-### 01 — Keep It Simple
-
-```text
-No unnecessary architecture.
-No unnecessary dependencies.
-No unnecessary files.
-```
-
-### 02 — Show The Process
-
-```text
-Don't just show the answer.
-
-Show:
-
-WHY?
-↓
-WHICH PROCESS?
-↓
-WHY NOW?
-↓
-WHAT HAPPENS NEXT?
-```
-
-### 03 — Make OS Visual
-
-```text
-Theory
-  ↓
-Simulation
-  ↓
-Visualization
-  ↓
-Understanding
-```
-
----
-
-# 🏆 Project Goal
-
-The goal of OS-SimX is not to create another static Gantt-chart calculator.
-
-The goal is to create a small **interactive CPU scheduling laboratory** where students can experiment with processes and directly observe how different scheduling policies change the execution timeline and calculated metrics.
-
-```text
-             ┌───────────────────┐
-             │      PROCESS      │
-             │        P1         │
-             └─────────┬─────────┘
-                       │
-                       ▼
-             ┌───────────────────┐
-             │   READY QUEUE     │
-             └─────────┬─────────┘
-                       │
-                       ▼
-             ┌───────────────────┐
-             │       CPU ⚡       │
-             └─────────┬─────────┘
-                       │
-                       ▼
-             ┌───────────────────┐
-             │     GANTT 📊      │
-             └─────────┬─────────┘
-                       │
-                       ▼
-             ┌───────────────────┐
-             │    ANALYTICS 📈   │
-             └───────────────────┘
-```
-
----
-
-# 👨‍💻 Academic Project
-
-**Project:** OS-SimX  
-**Type:** Operating Systems Mini Project  
-**Domain:** Computer Science / Operating Systems  
-**Primary Topic:** CPU Process Scheduling  
-**Platform:** Web Application
+- **Project Title**: OS-SimX — Interactive Operating System Process Scheduling & Visualization Platform
+- **Course / Domain**: Operating Systems / Computer Science & Engineering
+- **Project Type**: Academic Mini-Project
+- **Platform**: Full-Stack Web Application
 
 ---
 
 <div align="center">
 
-## ⚡ OS-SimX
+**OS-SimX** — *Simulate. Visualize. Analyze. Understand.*
 
-### Simulate. Visualize. Analyze. Understand.
-
-**CPU Scheduling, but actually visible.**
+Created for learning Operating System concepts.
 
 </div>
