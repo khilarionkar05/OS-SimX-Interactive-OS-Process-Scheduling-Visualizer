@@ -1,3 +1,5 @@
+import { useState } from 'react'
+
 const algorithms = [
   { name: 'FCFS', desc: 'First Come, First Served — processes execute in arrival order.' },
   { name: 'SJF', desc: 'Shortest Job First — picks the process with the smallest burst time.' },
@@ -6,7 +8,81 @@ const algorithms = [
   { name: 'Round Robin', desc: 'Round Robin — each process gets a fixed time quantum in rotation.' },
 ]
 
+const EXAMPLE_PROCESSES = [
+  { id: 'P1', arrivalTime: 0, burstTime: 7, priority: 2 },
+  { id: 'P2', arrivalTime: 1, burstTime: 4, priority: 1 },
+  { id: 'P3', arrivalTime: 2, burstTime: 5, priority: 3 },
+  { id: 'P4', arrivalTime: 3, burstTime: 2, priority: 2 },
+]
+
 function App() {
+  /* ── Process Manager State ── */
+  const [processes, setProcesses] = useState([])
+  const [nextId, setNextId] = useState(1)
+  const [arrivalTime, setArrivalTime] = useState('')
+  const [burstTime, setBurstTime] = useState('')
+  const [priority, setPriority] = useState('')
+  const [error, setError] = useState('')
+
+  /* ── Handlers ── */
+  const addProcess = () => {
+    const at = Number(arrivalTime)
+    const bt = Number(burstTime)
+    const pr = Number(priority)
+
+    // Validation
+    if (arrivalTime === '' || burstTime === '' || priority === '') {
+      setError('All fields are required.')
+      return
+    }
+    if (isNaN(at) || isNaN(bt) || isNaN(pr)) {
+      setError('Please enter valid numeric values.')
+      return
+    }
+    if (at < 0) {
+      setError('Arrival Time must be ≥ 0.')
+      return
+    }
+    if (bt <= 0) {
+      setError('Burst Time must be > 0.')
+      return
+    }
+    if (pr < 0) {
+      setError('Priority must be ≥ 0.')
+      return
+    }
+
+    setError('')
+    const newProcess = { id: `P${nextId}`, arrivalTime: at, burstTime: bt, priority: pr }
+    setProcesses((prev) => [...prev, newProcess])
+    setNextId((prev) => prev + 1)
+
+    // Reset form
+    setArrivalTime('')
+    setBurstTime('')
+    setPriority('')
+  }
+
+  const deleteProcess = (id) => {
+    setProcesses((prev) => prev.filter((p) => p.id !== id))
+  }
+
+  const clearAll = () => {
+    setProcesses([])
+    setNextId(1)
+    setError('')
+  }
+
+  const loadExample = () => {
+    setProcesses(EXAMPLE_PROCESSES)
+    setNextId(EXAMPLE_PROCESSES.length + 1)
+    setError('')
+  }
+
+  const handleKeyDown = (e) => {
+    if (e.key === 'Enter') addProcess()
+  }
+
   return (
     <div className="app-shell">
       {/* ── NAVBAR ── */}
@@ -70,6 +146,130 @@ function App() {
                 <span className="q-arrow">→</span>
                 <span className="q-item">P1</span>
               </div>
+            </div>
+          </div>
+        </section>
+
+        {/* ── PROCESS MANAGER ── */}
+        <section className="pm-section">
+          <h2 className="section-title">Process Manager</h2>
+
+          <div className="pm-layout">
+            {/* Input Form */}
+            <div className="pm-form glass-card">
+              <h3 className="pm-form-title">Add Process</h3>
+              <p className="pm-form-hint">
+                Process ID is auto-assigned as P{nextId}
+              </p>
+
+              <div className="pm-fields">
+                <div className="pm-field">
+                  <label htmlFor="at">Arrival Time</label>
+                  <input
+                    id="at"
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={arrivalTime}
+                    onChange={(e) => setArrivalTime(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                  />
+                </div>
+                <div className="pm-field">
+                  <label htmlFor="bt">Burst Time</label>
+                  <input
+                    id="bt"
+                    type="number"
+                    min="1"
+                    placeholder="1"
+                    value={burstTime}
+                    onChange={(e) => setBurstTime(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                  />
+                </div>
+                <div className="pm-field">
+                  <label htmlFor="pr">Priority</label>
+                  <input
+                    id="pr"
+                    type="number"
+                    min="0"
+                    placeholder="0"
+                    value={priority}
+                    onChange={(e) => setPriority(e.target.value)}
+                    onKeyDown={handleKeyDown}
+                  />
+                </div>
+              </div>
+
+              {error && <div className="pm-error">{error}</div>}
+
+              <div className="pm-btn-row">
+                <button type="button" className="btn-primary" onClick={addProcess}>
+                  + Add P{nextId}
+                </button>
+                <button type="button" className="btn-secondary" onClick={loadExample}>
+                  📋 Load Example
+                </button>
+              </div>
+            </div>
+
+            {/* Process Table */}
+            <div className="pm-table-wrap glass-card">
+              <div className="pm-table-header">
+                <h3 className="pm-form-title">
+                  Processes
+                  {processes.length > 0 && (
+                    <span className="pm-count">{processes.length}</span>
+                  )}
+                </h3>
+                {processes.length > 0 && (
+                  <button type="button" className="btn-danger-sm" onClick={clearAll}>
+                    ✕ Clear All
+                  </button>
+                )}
+              </div>
+
+              {processes.length === 0 ? (
+                <div className="pm-empty">
+                  <span className="pm-empty-icon">📭</span>
+                  <p>No processes yet.</p>
+                  <p className="pm-empty-hint">Add a process or load the example dataset.</p>
+                </div>
+              ) : (
+                <div className="pm-table-scroll">
+                  <table className="pm-table">
+                    <thead>
+                      <tr>
+                        <th>PID</th>
+                        <th>Arrival</th>
+                        <th>Burst</th>
+                        <th>Priority</th>
+                        <th></th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {processes.map((p) => (
+                        <tr key={p.id}>
+                          <td className="pid-cell">{p.id}</td>
+                          <td>{p.arrivalTime}</td>
+                          <td>{p.burstTime}</td>
+                          <td>{p.priority}</td>
+                          <td>
+                            <button
+                              type="button"
+                              className="btn-delete"
+                              onClick={() => deleteProcess(p.id)}
+                              title={`Delete ${p.id}`}
+                            >
+                              ✕
+                            </button>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
           </div>
         </section>
