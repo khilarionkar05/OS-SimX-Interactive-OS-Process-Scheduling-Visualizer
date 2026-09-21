@@ -820,6 +820,28 @@ function App() {
   const runningProcesses = processes.filter((p) => getProcessLiveStatus(p) === 'RUNNING')
   const completedProcessesList = processes.filter((p) => getProcessLiveStatus(p) === 'COMPLETED')
 
+  /* ── Metrics Dashboard Calculations ── */
+  const totalSimTime = timeline.length > 0 ? timeline[timeline.length - 1].end : 0
+  const cpuBusyTime = timeline.filter((t) => !t.isIdle).reduce((acc, t) => acc + (t.end - t.start), 0)
+  const cpuUtilization = totalSimTime > 0 ? `${((cpuBusyTime / totalSimTime) * 100).toFixed(1)}%` : '0.0%'
+  const completedProcsCount = processes.filter((p) => p.completionTime !== null).length
+  const throughput = totalSimTime > 0 ? `${(completedProcsCount / totalSimTime).toFixed(2)} procs/unit` : '0.00 procs/unit'
+
+  let calculatedContextSwitches = 0
+  if (metrics && metrics.contextSwitches !== undefined) {
+    calculatedContextSwitches = metrics.contextSwitches
+  } else if (timeline.length > 0) {
+    let lastPid = null
+    for (const seg of timeline) {
+      if (!seg.isIdle) {
+        if (lastPid !== null && lastPid !== seg.pid) {
+          calculatedContextSwitches++
+        }
+        lastPid = seg.pid
+      }
+    }
+  }
+
   return (
     <div className="app-shell">
       {/* ── NAVBAR ── */}
@@ -1292,39 +1314,134 @@ function App() {
           </div>
         </section>
 
-        {/* ── SCHEDULING RESULTS & TIMELINE ── */}
-        {metrics && (
-          <section className="results-section">
-            <h2 className="section-title">{lastExecutedAlgo || selectedAlgorithm} Scheduling Result</h2>
+        {/* ── SCHEDULING METRICS DASHBOARD & RESULTS ── */}
+        <section id="analytics" className="results-section">
+          <div className="section-header-row">
+            <h2 className="section-title">
+              {metrics ? `${lastExecutedAlgo || selectedAlgorithm} Metrics Dashboard` : 'Scheduling Metrics Dashboard'}
+            </h2>
+            {metrics && (
+              <span className="status-badge" style={{ textTransform: 'uppercase' }}>
+                Algorithm: {lastExecutedAlgo || selectedAlgorithm}
+              </span>
+            )}
+          </div>
 
-            <div className="results-grid">
-              {/* Summary Metrics Card */}
-              <div className="glass-card result-summary-card">
-                <h3 className="result-card-title">Performance Metrics</h3>
-                <div className="metrics-list">
-                  <div className="metric-row">
-                    <span className="metric-label">Average Waiting Time</span>
-                    <span className="metric-val highlight-green">{metrics.avgWaitingTime}</span>
+          {!metrics ? (
+            <div className="glass-card metrics-empty-card">
+              <div className="pm-empty">
+                <span className="pm-empty-icon">📊</span>
+                <p>No simulation results yet.</p>
+                <p className="pm-empty-hint">Run a scheduling algorithm or start the simulation to see performance metrics and process breakdown.</p>
+              </div>
+            </div>
+          ) : (
+            <>
+              {/* ── 6 METRIC CARDS GRID ── */}
+              <div className="metrics-cards-grid">
+                {/* Average WT */}
+                <div className="glass-card metric-dash-card card-glow-green">
+                  <div className="metric-card-top">
+                    <span className="metric-card-title">Average WT</span>
+                    <span className="metric-icon">⏳</span>
                   </div>
-                  <div className="metric-row">
-                    <span className="metric-label">Average Turnaround Time</span>
-                    <span className="metric-val highlight-cyan">{metrics.avgTurnaroundTime}</span>
+                  <div className="metric-card-val highlight-green">{metrics.avgWaitingTime}</div>
+                  <div className="metric-card-sub">Waiting Time (TAT − BT)</div>
+                </div>
+
+                {/* Average TAT */}
+                <div className="glass-card metric-dash-card card-glow-cyan">
+                  <div className="metric-card-top">
+                    <span className="metric-card-title">Average TAT</span>
+                    <span className="metric-icon">🔄</span>
                   </div>
-                  <div className="metric-row">
-                    <span className="metric-label">Average Response Time</span>
-                    <span className="metric-val highlight-purple">{metrics.avgResponseTime}</span>
+                  <div className="metric-card-val highlight-cyan">{metrics.avgTurnaroundTime}</div>
+                  <div className="metric-card-sub">Turnaround Time (CT − AT)</div>
+                </div>
+
+                {/* Average RT */}
+                <div className="glass-card metric-dash-card card-glow-purple">
+                  <div className="metric-card-top">
+                    <span className="metric-card-title">Average RT</span>
+                    <span className="metric-icon">⚡</span>
                   </div>
-                  {metrics.contextSwitches !== undefined && (
-                    <div className="metric-row">
-                      <span className="metric-label">Context Switches</span>
-                      <span className="metric-val highlight-amber">{metrics.contextSwitches}</span>
-                    </div>
-                  )}
+                  <div className="metric-card-val highlight-purple">{metrics.avgResponseTime}</div>
+                  <div className="metric-card-sub">Response Time (ST − AT)</div>
+                </div>
+
+                {/* CPU Utilization */}
+                <div className="glass-card metric-dash-card card-glow-amber">
+                  <div className="metric-card-top">
+                    <span className="metric-card-title">CPU Utilization</span>
+                    <span className="metric-icon">🔥</span>
+                  </div>
+                  <div className="metric-card-val highlight-amber">{cpuUtilization}</div>
+                  <div className="metric-card-sub">{cpuBusyTime} / {totalSimTime} time units busy</div>
+                </div>
+
+                {/* Throughput */}
+                <div className="glass-card metric-dash-card card-glow-blue">
+                  <div className="metric-card-top">
+                    <span className="metric-card-title">Throughput</span>
+                    <span className="metric-icon">📈</span>
+                  </div>
+                  <div className="metric-card-val highlight-cyan">{throughput}</div>
+                  <div className="metric-card-sub">{completedProcsCount} procs / {totalSimTime} units</div>
+                </div>
+
+                {/* Context Switches */}
+                <div className="glass-card metric-dash-card card-glow-rose">
+                  <div className="metric-card-top">
+                    <span className="metric-card-title">Context Switches</span>
+                    <span className="metric-icon">🔀</span>
+                  </div>
+                  <div className="metric-card-val highlight-amber">{calculatedContextSwitches}</div>
+                  <div className="metric-card-sub">CPU Process Preemptions/Switches</div>
                 </div>
               </div>
 
-              {/* Execution Timeline Card */}
-              <div className="glass-card timeline-card">
+              {/* ── PROCESS-LEVEL METRICS TABLE ── */}
+              <div className="glass-card proc-metrics-card">
+                <div className="pm-table-header">
+                  <h3 className="result-card-title" style={{ marginBottom: 0 }}>
+                    Process-Level Metrics Table
+                  </h3>
+                  <span className="state-cat-count">{processes.length} Processes</span>
+                </div>
+                <div className="pm-table-scroll">
+                  <table className="pm-table">
+                    <thead>
+                      <tr>
+                        <th>PID</th>
+                        <th>Arrival Time</th>
+                        <th>Burst Time</th>
+                        <th>Start Time</th>
+                        <th>Completion Time</th>
+                        <th>Waiting Time</th>
+                        <th>Turnaround Time</th>
+                        <th>Response Time</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {processes.map((p) => (
+                        <tr key={p.pid}>
+                          <td className="pid-cell">{p.pid}</td>
+                          <td>{p.arrivalTime}</td>
+                          <td>{p.burstTime}</td>
+                          <td>{p.startTime !== null ? p.startTime : '-'}</td>
+                          <td>{p.completionTime !== null ? p.completionTime : '-'}</td>
+                          <td className="highlight-green font-bold">{p.waitingTime !== null ? p.waitingTime : '-'}</td>
+                          <td className="highlight-cyan font-bold">{p.turnaroundTime !== null ? p.turnaroundTime : '-'}</td>
+                          <td className="highlight-purple font-bold">{p.responseTime !== null ? p.responseTime : '-'}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+
+              {/* ── EXECUTION TIMELINE CARD ── */}
+              <div className="glass-card timeline-card" style={{ marginTop: '1.25rem' }}>
                 <h3 className="result-card-title">Execution Timeline</h3>
                 <div className="timeline-chips">
                   {timeline.map((seg, idx) => (
@@ -1338,77 +1455,77 @@ function App() {
                   ))}
                 </div>
               </div>
-            </div>
 
-            {/* ── GANTT CHART VISUALIZATION ── */}
-            <div className="glass-card gantt-container">
-              <div className="gantt-header">
-                <h3 className="result-card-title">Gantt Chart (CPU Timeline)</h3>
-                <div className="gantt-legend">
-                  {Array.from(new Set(timeline.map((t) => t.pid))).map((pid) => (
-                    <span
-                      key={pid}
-                      className={`legend-item ${pid === 'IDLE' ? 'legend-idle' : `legend-proc legend-${pid.toLowerCase()}`}`}
-                    >
-                      <span className="legend-dot"></span>
-                      {pid}
-                    </span>
-                  ))}
-                </div>
-              </div>
-
-              <div className="gantt-scroll-wrap">
-                <div className="gantt-chart">
-                  {/* Process Bars Row */}
-                  <div className="gantt-bar-row">
-                    {timeline.map((seg, idx) => {
-                      const duration = seg.end - seg.start
-                      const isActive =
-                        timeline.length > 0 &&
-                        seg.start <= simTime &&
-                        (simTime < seg.end || (simTime === maxTime && idx === timeline.length - 1))
-                      return (
-                        <div
-                          key={idx}
-                          className={`gantt-block ${seg.isIdle ? 'gantt-idle' : `gantt-proc block-${seg.pid.toLowerCase()}`} ${isActive ? 'gantt-block-active' : ''}`}
-                          style={{ flex: `${duration} 0 ${Math.max(70, duration * 28)}px` }}
-                          title={`${seg.pid}: ${seg.start} → ${seg.end} (${duration} units)`}
-                        >
-                          <span className="gantt-block-pid">{seg.pid}</span>
-                          <span className="gantt-block-range">{seg.start} → {seg.end}</span>
-                        </div>
-                      )
-                    })}
-                  </div>
-
-                  {/* Time Scale Axis */}
-                  <div className="gantt-time-axis">
-                    {timeline.map((seg, idx) => {
-                      const duration = seg.end - seg.start
-                      const isLast = idx === timeline.length - 1
-                      return (
-                        <div
-                          key={idx}
-                          className="gantt-tick-group"
-                          style={{ flex: `${duration} 0 ${Math.max(70, duration * 28)}px` }}
-                        >
-                          <span className="gantt-tick-mark tick-start-mark"></span>
-                          <span className="gantt-tick-label tick-start">{seg.start}</span>
-                          {isLast && (
-                            <>
-                              <span className="gantt-tick-mark tick-end-mark"></span>
-                              <span className="gantt-tick-label tick-end">{seg.end}</span>
-                            </>
-                          )}
-                        </div>
-                      )
-                    })}
+              {/* ── GANTT CHART VISUALIZATION ── */}
+              <div className="glass-card gantt-container">
+                <div className="gantt-header">
+                  <h3 className="result-card-title">Gantt Chart (CPU Timeline)</h3>
+                  <div className="gantt-legend">
+                    {Array.from(new Set(timeline.map((t) => t.pid))).map((pid) => (
+                      <span
+                        key={pid}
+                        className={`legend-item ${pid === 'IDLE' ? 'legend-idle' : `legend-proc legend-${pid.toLowerCase()}`}`}
+                      >
+                        <span className="legend-dot"></span>
+                        {pid}
+                      </span>
+                    ))}
                   </div>
                 </div>
+
+                <div className="gantt-scroll-wrap">
+                  <div className="gantt-chart">
+                    {/* Process Bars Row */}
+                    <div className="gantt-bar-row">
+                      {timeline.map((seg, idx) => {
+                        const duration = seg.end - seg.start
+                        const isActive =
+                          timeline.length > 0 &&
+                          seg.start <= simTime &&
+                          (simTime < seg.end || (simTime === maxTime && idx === timeline.length - 1))
+                        return (
+                          <div
+                            key={idx}
+                            className={`gantt-block ${seg.isIdle ? 'gantt-idle' : `gantt-proc block-${seg.pid.toLowerCase()}`} ${isActive ? 'gantt-block-active' : ''}`}
+                            style={{ flex: `${duration} 0 ${Math.max(70, duration * 28)}px` }}
+                            title={`${seg.pid}: ${seg.start} → ${seg.end} (${duration} units)`}
+                          >
+                            <span className="gantt-block-pid">{seg.pid}</span>
+                            <span className="gantt-block-range">{seg.start} → {seg.end}</span>
+                          </div>
+                        )
+                      })}
+                    </div>
+
+                    {/* Time Scale Axis */}
+                    <div className="gantt-time-axis">
+                      {timeline.map((seg, idx) => {
+                        const duration = seg.end - seg.start
+                        const isLast = idx === timeline.length - 1
+                        return (
+                          <div
+                            key={idx}
+                            className="gantt-tick-group"
+                            style={{ flex: `${duration} 0 ${Math.max(70, duration * 28)}px` }}
+                          >
+                            <span className="gantt-tick-mark tick-start-mark"></span>
+                            <span className="gantt-tick-label tick-start">{seg.start}</span>
+                            {isLast && (
+                              <>
+                                <span className="gantt-tick-mark tick-end-mark"></span>
+                                <span className="gantt-tick-label tick-end">{seg.end}</span>
+                              </>
+                            )}
+                          </div>
+                        )
+                      })}
+                    </div>
+                  </div>
+                </div>
               </div>
-            </div>
-          </section>
-        )}
+            </>
+          )}
+        </section>
 
         {/* ── ALGORITHM CARDS ── */}
         <section id="algorithms" className="algo-section">
