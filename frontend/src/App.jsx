@@ -8,11 +8,25 @@ const algorithms = [
   { name: 'Round Robin', desc: 'Round Robin — each process gets a fixed time quantum in rotation.' },
 ]
 
+const createProcess = ({ pid, arrivalTime, burstTime, priority }) => ({
+  pid,
+  arrivalTime,
+  burstTime,
+  priority,
+  remainingTime: burstTime,
+  startTime: null,
+  completionTime: null,
+  waitingTime: 0,
+  turnaroundTime: 0,
+  responseTime: 0,
+  status: 'NEW',
+})
+
 const EXAMPLE_PROCESSES = [
-  { id: 'P1', arrivalTime: 0, burstTime: 7, priority: 2 },
-  { id: 'P2', arrivalTime: 1, burstTime: 4, priority: 1 },
-  { id: 'P3', arrivalTime: 2, burstTime: 5, priority: 3 },
-  { id: 'P4', arrivalTime: 3, burstTime: 2, priority: 2 },
+  createProcess({ pid: 'P1', arrivalTime: 0, burstTime: 7, priority: 2 }),
+  createProcess({ pid: 'P2', arrivalTime: 1, burstTime: 4, priority: 1 }),
+  createProcess({ pid: 'P3', arrivalTime: 2, burstTime: 5, priority: 3 }),
+  createProcess({ pid: 'P4', arrivalTime: 3, burstTime: 2, priority: 2 }),
 ]
 
 function App() {
@@ -53,7 +67,12 @@ function App() {
     }
 
     setError('')
-    const newProcess = { id: `P${nextId}`, arrivalTime: at, burstTime: bt, priority: pr }
+    const newProcess = createProcess({
+      pid: `P${nextId}`,
+      arrivalTime: at,
+      burstTime: bt,
+      priority: pr,
+    })
     setProcesses((prev) => [...prev, newProcess])
     setNextId((prev) => prev + 1)
 
@@ -63,8 +82,8 @@ function App() {
     setPriority('')
   }
 
-  const deleteProcess = (id) => {
-    setProcesses((prev) => prev.filter((p) => p.id !== id))
+  const deleteProcess = (pid) => {
+    setProcesses((prev) => prev.filter((p) => p.pid !== pid))
   }
 
   const clearAll = () => {
@@ -244,22 +263,28 @@ function App() {
                         <th>Arrival</th>
                         <th>Burst</th>
                         <th>Priority</th>
+                        <th>Status</th>
                         <th></th>
                       </tr>
                     </thead>
                     <tbody>
                       {processes.map((p) => (
-                        <tr key={p.id}>
-                          <td className="pid-cell">{p.id}</td>
+                        <tr key={p.pid}>
+                          <td className="pid-cell">{p.pid}</td>
                           <td>{p.arrivalTime}</td>
                           <td>{p.burstTime}</td>
                           <td>{p.priority}</td>
                           <td>
+                            <span className={`proc-status-badge status-${p.status.toLowerCase()}`}>
+                              {p.status}
+                            </span>
+                          </td>
+                          <td>
                             <button
                               type="button"
                               className="btn-delete"
-                              onClick={() => deleteProcess(p.id)}
-                              title={`Delete ${p.id}`}
+                              onClick={() => deleteProcess(p.pid)}
+                              title={`Delete ${p.pid}`}
                             >
                               ✕
                             </button>
