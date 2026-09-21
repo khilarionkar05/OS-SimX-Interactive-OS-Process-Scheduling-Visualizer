@@ -6,13 +6,16 @@ const algorithms = [
   { name: 'SRTF', desc: 'Shortest Remaining Time First — preemptive version of SJF.' },
   { name: 'Priority', desc: 'Priority Scheduling — highest-priority process runs first.' },
   { name: 'Round Robin', desc: 'Round Robin — each process gets a fixed time quantum in rotation.' },
+  { name: 'MLQ', desc: 'Multilevel Queue — High Priority queue (Round Robin) and Low Priority queue (FCFS).' },
+  { name: 'MLFQ', desc: 'Multilevel Feedback Queue — 2 levels (Q1: RR with TQ=2, demoted to Q2: FCFS on quantum expiry).' },
 ]
 
-const createProcess = ({ pid, arrivalTime, burstTime, priority }) => ({
+const createProcess = ({ pid, arrivalTime, burstTime, priority, queue = 'High' }) => ({
   pid,
   arrivalTime,
   burstTime,
   priority,
+  queue: queue || 'High',
   remainingTime: burstTime,
   startTime: null,
   completionTime: null,
@@ -23,10 +26,10 @@ const createProcess = ({ pid, arrivalTime, burstTime, priority }) => ({
 })
 
 const EXAMPLE_PROCESSES = [
-  createProcess({ pid: 'P1', arrivalTime: 0, burstTime: 7, priority: 2 }),
-  createProcess({ pid: 'P2', arrivalTime: 1, burstTime: 4, priority: 1 }),
-  createProcess({ pid: 'P3', arrivalTime: 2, burstTime: 5, priority: 3 }),
-  createProcess({ pid: 'P4', arrivalTime: 3, burstTime: 2, priority: 2 }),
+  createProcess({ pid: 'P1', arrivalTime: 0, burstTime: 7, priority: 2, queue: 'High' }),
+  createProcess({ pid: 'P2', arrivalTime: 1, burstTime: 4, priority: 1, queue: 'High' }),
+  createProcess({ pid: 'P3', arrivalTime: 2, burstTime: 5, priority: 3, queue: 'Low' }),
+  createProcess({ pid: 'P4', arrivalTime: 3, burstTime: 2, priority: 2, queue: 'Low' }),
 ]
 
 /* ── Pure FCFS Scheduling Algorithm ── */
@@ -559,6 +562,382 @@ function calculateSRTF(procList) {
   }
 }
 
+/* ── Multilevel Queue (MLQ) Scheduling Algorithm (High: RR, Low: FCFS) ── */
+function calculateMLQ(procList, timeQuantum = 2) {
+  if (!procList || procList.length === 0) return null
+  const tq = Math.max(1, Number(timeQuantum) || 2)
+
+  const procs = procList.map((p, index) => ({
+    ...p,
+    _origIndex: index,
+    queue: p.queue || 'High',
+    remainingTime: p.burstTime,
+    currentQuantumUsed: 0,
+    startTime: null,
+    completionTime: null,
+    turnaroundTime: null,
+    waitingTime: null,
+    responseTime: null,
+    status: 'NEW',
+  }))
+
+  let currentTime = 0
+  let completedCount = 0
+  const totalProcesses = procs.length
+  const rawTicks = []
+
+  let unarrived = [...procs].sort((a, b) => {
+    if (a.arrivalTime !== b.arrivalTime) return a.arrivalTime - b.arrivalTime
+    return a._origIndex - b._origIndex
+  })
+
+  let q1 = [] // High priority -> Round Robin
+  let q2 = [] // Low priority -> FCFS
+
+  while (completedCount < totalProcesses) {
+    // Check arrivals at currentTime
+    while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+      const p = unarrived.shift()
+      p.status = 'READY'
+      if (p.queue === 'Low') {
+        q2.push(p)
+      } else {
+        q1.push(p)
+      }
+    }
+
+    if (q1.length === 0 && q2.length === 0) {
+      if (unarrived.length > 0) {
+        rawTicks.push({ pid: 'IDLE', isIdle: true })
+        currentTime++
+        continue
+      } else {
+        break
+      }
+    }
+
+    if (q1.length > 0) {
+      // High Priority Queue (Round Robin)
+      const current = q1[0]
+      if (current.startTime === null) {
+        current.startTime = currentTime
+        current.responseTime = currentTime - current.arrivalTime
+      }
+
+      rawTicks.push({ pid: current.pid, isIdle: false })
+      current.remainingTime--
+      current.currentQuantumUsed++
+      currentTime++
+
+      // Enqueue arrivals during this tick
+      while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+        const p = unarrived.shift()
+        p.status = 'READY'
+        if (p.queue === 'Low') {
+          q2.push(p)
+        } else {
+          q1.push(p)
+        }
+      }
+
+      if (current.remainingTime === 0) {
+        current.completionTime = currentTime
+        current.turnaroundTime = current.completionTime - current.arrivalTime
+        current.waitingTime = current.turnaroundTime - current.burstTime
+        current.status = 'COMPLETED'
+        completedCount++
+        q1.shift()
+      } else if (current.currentQuantumUsed === tq) {
+        current.currentQuantumUsed = 0
+        q1.shift()
+        q1.push(current)
+      }
+    } else if (q2.length > 0) {
+      // Low Priority Queue (FCFS)
+      const current = q2[0]
+      if (current.startTime === null) {
+        current.startTime = currentTime
+        current.responseTime = currentTime - current.arrivalTime
+      }
+
+      rawTicks.push({ pid: current.pid, isIdle: false })
+      current.remainingTime--
+      currentTime++
+
+      // Enqueue arrivals during this tick
+      while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+        const p = unarrived.shift()
+        p.status = 'READY'
+        if (p.queue === 'Low') {
+          q2.push(p)
+        } else {
+          q1.push(p)
+        }
+      }
+
+      if (current.remainingTime === 0) {
+        current.completionTime = currentTime
+        current.turnaroundTime = current.completionTime - current.arrivalTime
+        current.waitingTime = current.turnaroundTime - current.burstTime
+        current.status = 'COMPLETED'
+        completedCount++
+        q2.shift()
+      }
+    }
+  }
+
+  // Compress raw ticks into continuous segments and count context switches
+  const timeline = []
+  let contextSwitches = 0
+  let isFirstProcessAssigned = false
+  let lastProcessPid = null
+
+  if (rawTicks.length > 0) {
+    let currentSeg = {
+      pid: rawTicks[0].pid,
+      start: 0,
+      end: 1,
+      isIdle: rawTicks[0].isIdle,
+    }
+
+    if (!rawTicks[0].isIdle) {
+      isFirstProcessAssigned = true
+      lastProcessPid = rawTicks[0].pid
+    }
+
+    for (let i = 1; i < rawTicks.length; i++) {
+      const tick = rawTicks[i]
+      if (tick.pid === currentSeg.pid) {
+        currentSeg.end++
+      } else {
+        timeline.push(currentSeg)
+
+        if (!tick.isIdle) {
+          if (!isFirstProcessAssigned) {
+            isFirstProcessAssigned = true
+            lastProcessPid = tick.pid
+          } else if (lastProcessPid !== tick.pid) {
+            contextSwitches++
+            lastProcessPid = tick.pid
+          }
+        }
+
+        currentSeg = {
+          pid: tick.pid,
+          start: i,
+          end: i + 1,
+          isIdle: tick.isIdle,
+        }
+      }
+    }
+    timeline.push(currentSeg)
+  }
+
+  procs.sort((a, b) => a._origIndex - b._origIndex)
+  procs.forEach((p) => {
+    delete p._origIndex
+    delete p.currentQuantumUsed
+  })
+
+  const n = procs.length
+  const totalWT = procs.reduce((acc, p) => acc + p.waitingTime, 0)
+  const totalTAT = procs.reduce((acc, p) => acc + p.turnaroundTime, 0)
+  const totalRT = procs.reduce((acc, p) => acc + p.responseTime, 0)
+
+  return {
+    processes: procs,
+    timeline,
+    metrics: {
+      avgWaitingTime: (totalWT / n).toFixed(2),
+      avgTurnaroundTime: (totalTAT / n).toFixed(2),
+      avgResponseTime: (totalRT / n).toFixed(2),
+      contextSwitches,
+    },
+  }
+}
+
+/* ── Multilevel Feedback Queue (MLFQ) Scheduling Algorithm ── */
+function calculateMLFQ(procList) {
+  if (!procList || procList.length === 0) return null
+  const tq1 = 2 // Queue 1 RR quantum = 2
+
+  const procs = procList.map((p, index) => ({
+    ...p,
+    _origIndex: index,
+    remainingTime: p.burstTime,
+    currentQuantumUsed: 0,
+    startTime: null,
+    completionTime: null,
+    turnaroundTime: null,
+    waitingTime: null,
+    responseTime: null,
+    status: 'NEW',
+  }))
+
+  let currentTime = 0
+  let completedCount = 0
+  const totalProcesses = procs.length
+  const rawTicks = []
+
+  let unarrived = [...procs].sort((a, b) => {
+    if (a.arrivalTime !== b.arrivalTime) return a.arrivalTime - b.arrivalTime
+    return a._origIndex - b._origIndex
+  })
+
+  let q1 = [] // Level 1: Round Robin (TQ=2)
+  let q2 = [] // Level 2: FCFS
+
+  while (completedCount < totalProcesses) {
+    // All newly arriving processes enter Queue 1
+    while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+      const p = unarrived.shift()
+      p.status = 'READY'
+      q1.push(p)
+    }
+
+    if (q1.length === 0 && q2.length === 0) {
+      if (unarrived.length > 0) {
+        rawTicks.push({ pid: 'IDLE', isIdle: true })
+        currentTime++
+        continue
+      } else {
+        break
+      }
+    }
+
+    if (q1.length > 0) {
+      // Queue 1 execution
+      const current = q1[0]
+      if (current.startTime === null) {
+        current.startTime = currentTime
+        current.responseTime = currentTime - current.arrivalTime
+      }
+
+      rawTicks.push({ pid: current.pid, isIdle: false })
+      current.remainingTime--
+      current.currentQuantumUsed++
+      currentTime++
+
+      // Check arrivals during this tick (enter Queue 1)
+      while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+        const p = unarrived.shift()
+        p.status = 'READY'
+        q1.push(p)
+      }
+
+      if (current.remainingTime === 0) {
+        current.completionTime = currentTime
+        current.turnaroundTime = current.completionTime - current.arrivalTime
+        current.waitingTime = current.turnaroundTime - current.burstTime
+        current.status = 'COMPLETED'
+        completedCount++
+        q1.shift()
+      } else if (current.currentQuantumUsed === tq1) {
+        // Demote to Queue 2!
+        current.currentQuantumUsed = 0
+        q1.shift()
+        q2.push(current)
+      }
+    } else if (q2.length > 0) {
+      // Queue 2 execution (FCFS, but interrupted if a new process arrives in Q1)
+      const current = q2[0]
+      if (current.startTime === null) {
+        current.startTime = currentTime
+        current.responseTime = currentTime - current.arrivalTime
+      }
+
+      rawTicks.push({ pid: current.pid, isIdle: false })
+      current.remainingTime--
+      currentTime++
+
+      // Check arrivals during this tick (they enter Q1 and will preempt Q2 on next tick!)
+      while (unarrived.length > 0 && unarrived[0].arrivalTime <= currentTime) {
+        const p = unarrived.shift()
+        p.status = 'READY'
+        q1.push(p)
+      }
+
+      if (current.remainingTime === 0) {
+        current.completionTime = currentTime
+        current.turnaroundTime = current.completionTime - current.arrivalTime
+        current.waitingTime = current.turnaroundTime - current.burstTime
+        current.status = 'COMPLETED'
+        completedCount++
+        q2.shift()
+      }
+    }
+  }
+
+  // Compress raw ticks into continuous segments and count context switches
+  const timeline = []
+  let contextSwitches = 0
+  let isFirstProcessAssigned = false
+  let lastProcessPid = null
+
+  if (rawTicks.length > 0) {
+    let currentSeg = {
+      pid: rawTicks[0].pid,
+      start: 0,
+      end: 1,
+      isIdle: rawTicks[0].isIdle,
+    }
+
+    if (!rawTicks[0].isIdle) {
+      isFirstProcessAssigned = true
+      lastProcessPid = rawTicks[0].pid
+    }
+
+    for (let i = 1; i < rawTicks.length; i++) {
+      const tick = rawTicks[i]
+      if (tick.pid === currentSeg.pid) {
+        currentSeg.end++
+      } else {
+        timeline.push(currentSeg)
+
+        if (!tick.isIdle) {
+          if (!isFirstProcessAssigned) {
+            isFirstProcessAssigned = true
+            lastProcessPid = tick.pid
+          } else if (lastProcessPid !== tick.pid) {
+            contextSwitches++
+            lastProcessPid = tick.pid
+          }
+        }
+
+        currentSeg = {
+          pid: tick.pid,
+          start: i,
+          end: i + 1,
+          isIdle: tick.isIdle,
+        }
+      }
+    }
+    timeline.push(currentSeg)
+  }
+
+  procs.sort((a, b) => a._origIndex - b._origIndex)
+  procs.forEach((p) => {
+    delete p._origIndex
+    delete p.currentQuantumUsed
+  })
+
+  const n = procs.length
+  const totalWT = procs.reduce((acc, p) => acc + p.waitingTime, 0)
+  const totalTAT = procs.reduce((acc, p) => acc + p.turnaroundTime, 0)
+  const totalRT = procs.reduce((acc, p) => acc + p.responseTime, 0)
+
+  return {
+    processes: procs,
+    timeline,
+    metrics: {
+      avgWaitingTime: (totalWT / n).toFixed(2),
+      avgTurnaroundTime: (totalTAT / n).toFixed(2),
+      avgResponseTime: (totalRT / n).toFixed(2),
+      contextSwitches,
+    },
+  }
+}
+
 function App() {
   /* ── Process Manager State ── */
   const [processes, setProcesses] = useState([])
@@ -566,6 +945,7 @@ function App() {
   const [arrivalTime, setArrivalTime] = useState('')
   const [burstTime, setBurstTime] = useState('')
   const [priority, setPriority] = useState('')
+  const [queue, setQueue] = useState('High')
   const [error, setError] = useState('')
 
   /* ── Scheduling State ── */
@@ -579,6 +959,9 @@ function App() {
   const [simTime, setSimTime] = useState(0)
   const [isPlaying, setIsPlaying] = useState(false)
   const [speed, setSpeed] = useState('normal') // 'slow' | 'normal' | 'fast'
+
+  /* ── Algorithm Comparison State ── */
+  const [comparisonResults, setComparisonResults] = useState(null)
 
   const maxTime = timeline.length > 0 ? timeline[timeline.length - 1].end : 0
 
@@ -639,11 +1022,13 @@ function App() {
       arrivalTime: at,
       burstTime: bt,
       priority: pr,
+      queue: queue,
     })
     setProcesses((prev) => [...prev, newProcess])
     setNextId((prev) => prev + 1)
     setTimeline([])
     setMetrics(null)
+    setComparisonResults(null)
     setIsPlaying(false)
     setSimTime(0)
 
@@ -651,12 +1036,14 @@ function App() {
     setArrivalTime('')
     setBurstTime('')
     setPriority('')
+    setQueue('High')
   }
 
   const deleteProcess = (pid) => {
     setProcesses((prev) => prev.filter((p) => p.pid !== pid))
     setTimeline([])
     setMetrics(null)
+    setComparisonResults(null)
     setIsPlaying(false)
     setSimTime(0)
   }
@@ -667,6 +1054,7 @@ function App() {
     setError('')
     setTimeline([])
     setMetrics(null)
+    setComparisonResults(null)
     setIsPlaying(false)
     setSimTime(0)
   }
@@ -677,6 +1065,7 @@ function App() {
     setError('')
     setTimeline([])
     setMetrics(null)
+    setComparisonResults(null)
     setIsPlaying(false)
     setSimTime(0)
   }
@@ -685,13 +1074,77 @@ function App() {
     if (e.key === 'Enter') addProcess()
   }
 
+  const handleCompareAlgorithms = () => {
+    if (processes.length === 0) {
+      setError('Add processes before comparing algorithms.')
+      return
+    }
+
+    const tq = Math.max(1, Number(timeQuantum) || 2)
+
+    const getContextSwitches = (tl) => {
+      let cs = 0
+      let lastPid = null
+      for (const seg of tl) {
+        if (!seg.isIdle) {
+          if (lastPid !== null && lastPid !== seg.pid) {
+            cs++
+          }
+          lastPid = seg.pid
+        }
+      }
+      return cs
+    }
+
+    const getCpuUtil = (tl) => {
+      if (!tl || tl.length === 0) return '0.0%'
+      const total = tl[tl.length - 1].end
+      const busy = tl.filter((s) => !s.isIdle).reduce((acc, s) => acc + (s.end - s.start), 0)
+      return total > 0 ? `${((busy / total) * 100).toFixed(1)}%` : '0.0%'
+    }
+
+    const algos = [
+      { name: 'FCFS', runner: () => calculateFCFS(processes) },
+      { name: 'SJF', runner: () => calculateSJF(processes) },
+      { name: 'Priority', runner: () => calculatePriority(processes) },
+      { name: 'Round Robin', runner: () => calculateRoundRobin(processes, tq), extra: `TQ=${tq}` },
+      { name: 'SRTF', runner: () => calculateSRTF(processes) },
+      { name: 'MLQ', runner: () => calculateMLQ(processes, tq), extra: `Q1:RR(TQ=${tq}), Q2:FCFS` },
+      { name: 'MLFQ', runner: () => calculateMLFQ(processes), extra: 'Q1:RR(TQ=2)➔Q2:FCFS' },
+    ]
+
+    const results = algos
+      .map((item) => {
+        const res = item.runner()
+        if (!res) return null
+        const cs =
+          res.metrics.contextSwitches !== undefined
+            ? res.metrics.contextSwitches
+            : getContextSwitches(res.timeline)
+        const cpu = getCpuUtil(res.timeline)
+        return {
+          name: item.name,
+          extra: item.extra || null,
+          avgWaitingTime: Number(res.metrics.avgWaitingTime),
+          avgTurnaroundTime: Number(res.metrics.avgTurnaroundTime),
+          avgResponseTime: Number(res.metrics.avgResponseTime),
+          cpuUtilization: cpu,
+          contextSwitches: cs,
+        }
+      })
+      .filter(Boolean)
+
+    setComparisonResults(results)
+    setError('')
+  }
+
   const handleRunAlgorithm = () => {
     if (processes.length === 0) {
       setError('Please add at least one process or load the example.')
       return null
     }
 
-    if (selectedAlgorithm === 'Round Robin') {
+    if (selectedAlgorithm === 'Round Robin' || selectedAlgorithm === 'MLQ') {
       const tqNum = Number(timeQuantum)
       if (isNaN(tqNum) || tqNum <= 0) {
         setError('Time Quantum must be a positive number greater than 0.')
@@ -712,6 +1165,10 @@ function App() {
       result = calculatePriority(processes)
     } else if (selectedAlgorithm === 'Round Robin') {
       result = calculateRoundRobin(processes, timeQuantum)
+    } else if (selectedAlgorithm === 'MLQ') {
+      result = calculateMLQ(processes, timeQuantum)
+    } else if (selectedAlgorithm === 'MLFQ') {
+      result = calculateMLFQ(processes)
     }
 
     if (result) {
@@ -852,15 +1309,19 @@ function App() {
         <nav>
           <a href="#home" className="nav-link active">Home</a>
           <a href="#simulator" className="nav-link">Simulator</a>
-          <a href="#algorithms" className="nav-link">Algorithms</a>
+          <a href="#process-manager" className="nav-link">Processes</a>
+          <a href="#comparison" className="nav-link">Comparison</a>
           <a href="#analytics" className="nav-link">Analytics</a>
+          <a href="#algorithms" className="nav-link">Algorithms</a>
         </nav>
       </header>
 
       <main>
-        {/* ── HERO ── */}
+        {/* ── HERO & HOME DASHBOARD ── */}
         <section id="home" className="hero glass-card">
-          <span className="hero-badge">Interactive Simulator</span>
+          <div className="hero-top-badge">
+            <span className="hero-badge">⚡ CPU Scheduling Visualizer &amp; Benchmarking Suite</span>
+          </div>
           <h1 className="hero-title">
             OS-Sim<span className="accent">X</span>
           </h1>
@@ -868,15 +1329,104 @@ function App() {
             Interactive Operating System Process Scheduling &amp; Visualization Platform
           </h2>
           <p className="hero-desc">
-            Simulate. Visualize. Analyze. Understand CPU Scheduling.
+            Simulate, analyze, and benchmark real-time CPU scheduling algorithms with interactive execution controls, live process state transitions, Gantt charts, and performance metrics.
           </p>
           <div className="hero-actions">
             <a href="#simulator" className="btn-primary">
               ▶ Start Simulation
             </a>
+            <a href="#comparison" className="btn-secondary">
+              ⚖ Compare Algorithms
+            </a>
+            <a href="#process-manager" className="btn-secondary">
+              📋 Process Manager
+            </a>
             <a href="#algorithms" className="btn-secondary">
               ⚡ Explore Algorithms
             </a>
+          </div>
+
+          {/* ── LIVE SYSTEM OVERVIEW STRIP ── */}
+          <div className="hero-stats-strip">
+            <div className="hero-stat-card">
+              <div className="hero-stat-icon">📦</div>
+              <div className="hero-stat-info">
+                <span className="hero-stat-lbl">Processes Loaded</span>
+                <span className="hero-stat-val highlight-blue">{processes.length} Processes</span>
+                <span className="hero-stat-sub">
+                  {processes.length > 0 ? processes.map((p) => p.pid).join(', ') : 'Empty Queue'}
+                </span>
+              </div>
+            </div>
+
+            <div className="hero-stat-card">
+              <div className="hero-stat-icon">⚙️</div>
+              <div className="hero-stat-info">
+                <span className="hero-stat-lbl">Active Algorithm</span>
+                <span className="hero-stat-val highlight-cyan">{lastExecutedAlgo || selectedAlgorithm}</span>
+                <span className="hero-stat-sub">
+                  {selectedAlgorithm === 'Round Robin' || selectedAlgorithm === 'MLQ'
+                    ? `Time Quantum: ${timeQuantum}`
+                    : 'Standard Mode'}
+                </span>
+              </div>
+            </div>
+
+            <div className="hero-stat-card">
+              <div className="hero-stat-icon">⏱️</div>
+              <div className="hero-stat-info">
+                <span className="hero-stat-lbl">Simulation Clock</span>
+                <span className="hero-stat-val highlight-purple">
+                  {simTime} <small style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>/ {maxTime} units</small>
+                </span>
+                <span className="hero-stat-sub">
+                  {isPlaying ? '▶ Executing Live' : simTime >= maxTime && maxTime > 0 ? '✓ Complete' : '⏸ Ready / Standby'}
+                </span>
+              </div>
+            </div>
+
+            <div className="hero-stat-card">
+              <div className="hero-stat-icon">📊</div>
+              <div className="hero-stat-info">
+                <span className="hero-stat-lbl">CPU Utilization</span>
+                <span className="hero-stat-val highlight-green">{metrics ? cpuUtilization : '-'}</span>
+                <span className="hero-stat-sub">
+                  {metrics ? `Avg TAT: ${metrics.avgTurnaroundTime}` : 'Run simulation to evaluate'}
+                </span>
+              </div>
+            </div>
+          </div>
+
+          {/* ── CORE CAPABILITIES PREVIEW ── */}
+          <div className="hero-features-grid">
+            <div className="hero-feature-item">
+              <span className="feat-icon">🎮</span>
+              <div>
+                <strong>Step-by-Step Simulation</strong>
+                <p>Play, pause, single-step execution, and adjust speeds in real time.</p>
+              </div>
+            </div>
+            <div className="hero-feature-item">
+              <span className="feat-icon">📊</span>
+              <div>
+                <strong>Dynamic Gantt Chart</strong>
+                <p>Color-coded CPU timeline blocks with start/end duration scales.</p>
+              </div>
+            </div>
+            <div className="hero-feature-item">
+              <span className="feat-icon">🔄</span>
+              <div>
+                <strong>Process State Tracking</strong>
+                <p>Live categorization into NEW, READY, RUNNING, and COMPLETED.</p>
+              </div>
+            </div>
+            <div className="hero-feature-item">
+              <span className="feat-icon">⚖️</span>
+              <div>
+                <strong>7 Scheduling Algorithms</strong>
+                <p>Benchmark FCFS, SJF, SRTF, Priority, Round Robin, MLQ &amp; MLFQ.</p>
+              </div>
+            </div>
           </div>
         </section>
 
@@ -1135,7 +1685,7 @@ function App() {
         </section>
 
         {/* ── PROCESS MANAGER ── */}
-        <section className="pm-section">
+        <section id="process-manager" className="pm-section">
           <h2 className="section-title">Process Manager</h2>
 
           <div className="pm-layout">
@@ -1183,6 +1733,18 @@ function App() {
                     onKeyDown={handleKeyDown}
                   />
                 </div>
+                <div className="pm-field">
+                  <label htmlFor="queue-select">Queue (MLQ)</label>
+                  <select
+                    id="queue-select"
+                    className="algo-dropdown"
+                    value={queue}
+                    onChange={(e) => setQueue(e.target.value)}
+                  >
+                    <option value="High">High (Q1: RR)</option>
+                    <option value="Low">Low (Q2: FCFS)</option>
+                  </select>
+                </div>
               </div>
 
               {error && <div className="pm-error">{error}</div>}
@@ -1210,11 +1772,15 @@ function App() {
                   <option value="SRTF">SRTF (Shortest Remaining Time First)</option>
                   <option value="Priority">Priority (Non-Preemptive)</option>
                   <option value="Round Robin">Round Robin (Preemptive)</option>
+                  <option value="MLQ">MLQ (Multilevel Queue - High: RR, Low: FCFS)</option>
+                  <option value="MLFQ">MLFQ (Multilevel Feedback Queue - Q1: RR, Q2: FCFS)</option>
                 </select>
 
-                {selectedAlgorithm === 'Round Robin' && (
+                {(selectedAlgorithm === 'Round Robin' || selectedAlgorithm === 'MLQ') && (
                   <div className="tq-control">
-                    <label className="algo-select-label" htmlFor="tq-input">Time Quantum</label>
+                    <label className="algo-select-label" htmlFor="tq-input">
+                      {selectedAlgorithm === 'MLQ' ? 'Queue 1 (High Priority) Time Quantum' : 'Time Quantum'}
+                    </label>
                     <input
                       id="tq-input"
                       type="number"
@@ -1227,13 +1793,44 @@ function App() {
                   </div>
                 )}
 
-                <button
-                  type="button"
-                  className="btn-run-algo"
-                  onClick={handleRunAlgorithm}
-                >
-                  ▶ Run {selectedAlgorithm}
-                </button>
+                {selectedAlgorithm === 'MLQ' && (
+                  <div className="algo-info-box">
+                    <span className="algo-info-tag">MLQ Rules</span>
+                    <p className="algo-info-text">
+                      <strong>Queue 1 (High):</strong> Round Robin (TQ = {timeQuantum})<br />
+                      <strong>Queue 2 (Low):</strong> FCFS<br />
+                      <em>High Priority Queue is always served before Low Priority Queue.</em>
+                    </p>
+                  </div>
+                )}
+
+                {selectedAlgorithm === 'MLFQ' && (
+                  <div className="algo-info-box">
+                    <span className="algo-info-tag">MLFQ Feedback Rules</span>
+                    <p className="algo-info-text">
+                      <strong>Queue 1:</strong> Round Robin (Quantum = 2)<br />
+                      <strong>Queue 2:</strong> FCFS<br />
+                      <em>New processes enter Q1. If a process uses its full 2-unit quantum without finishing, it is demoted to Q2. Q1 interrupts Q2.</em>
+                    </p>
+                  </div>
+                )}
+
+                <div className="algo-btn-row">
+                  <button
+                    type="button"
+                    className="btn-run-algo"
+                    onClick={handleRunAlgorithm}
+                  >
+                    ▶ Run {selectedAlgorithm}
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-compare-algo"
+                    onClick={handleCompareAlgorithms}
+                  >
+                    ⚖ Compare
+                  </button>
+                </div>
               </div>
             </div>
 
@@ -1268,6 +1865,7 @@ function App() {
                         <th>Arrival</th>
                         <th>Burst</th>
                         <th>Priority</th>
+                        <th>Queue</th>
                         <th>Start</th>
                         <th>Completion</th>
                         <th>Turnaround</th>
@@ -1284,6 +1882,11 @@ function App() {
                           <td>{p.arrivalTime}</td>
                           <td>{p.burstTime}</td>
                           <td>{p.priority}</td>
+                          <td>
+                            <span className={`proc-queue-badge queue-${(p.queue || 'High').toLowerCase()}`}>
+                              {p.queue || 'High'}
+                            </span>
+                          </td>
                           <td>{p.startTime !== null ? p.startTime : '-'}</td>
                           <td>{p.completionTime !== null ? p.completionTime : '-'}</td>
                           <td>{p.turnaroundTime !== null ? p.turnaroundTime : '-'}</td>
@@ -1312,6 +1915,113 @@ function App() {
               )}
             </div>
           </div>
+        </section>
+
+        {/* ── ALGORITHM COMPARISON SECTION ── */}
+        <section id="comparison" className="comparison-section">
+          <div className="section-header-row">
+            <h2 className="section-title">Algorithm Comparison</h2>
+            <button
+              type="button"
+              className="btn-primary"
+              onClick={handleCompareAlgorithms}
+            >
+              ⚖ Compare Algorithms
+            </button>
+          </div>
+
+          {!comparisonResults ? (
+            <div className="glass-card comparison-empty-card">
+              <div className="pm-empty">
+                <span className="pm-empty-icon">⚖</span>
+                <p>
+                  {processes.length === 0
+                    ? 'Add processes before comparing algorithms.'
+                    : 'Ready to compare scheduling algorithms.'}
+                </p>
+                <p className="pm-empty-hint">
+                  {processes.length === 0
+                    ? 'Add processes in the Process Manager or load the example dataset.'
+                    : 'Click "Compare Algorithms" to benchmark FCFS, SJF, Priority, Round Robin, and SRTF.'}
+                </p>
+                {processes.length > 0 && (
+                  <button
+                    type="button"
+                    className="btn-primary"
+                    style={{ marginTop: '0.85rem' }}
+                    onClick={handleCompareAlgorithms}
+                  >
+                    ⚖ Compare Algorithms
+                  </button>
+                )}
+              </div>
+            </div>
+          ) : (
+            <div className="glass-card comparison-table-card">
+              <div className="pm-table-header">
+                <h3 className="result-card-title" style={{ marginBottom: 0 }}>
+                  Comparative Performance Breakdown
+                </h3>
+                <span className="state-cat-count">{comparisonResults.length} Algorithms Tested</span>
+              </div>
+
+              <div className="pm-table-scroll">
+                <table className="pm-table comparison-table">
+                  <thead>
+                    <tr>
+                      <th>Algorithm</th>
+                      <th>Avg WT</th>
+                      <th>Avg TAT</th>
+                      <th>Avg RT</th>
+                      <th>CPU Util</th>
+                      <th>Context Switches</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {comparisonResults.map((r) => (
+                      <tr key={r.name}>
+                        <td className="algo-name-cell">
+                          <strong>{r.name}</strong>
+                          {r.extra && <span className="algo-badge-tq">{r.extra}</span>}
+                        </td>
+                        <td className="highlight-green font-bold">{r.avgWaitingTime.toFixed(2)}</td>
+                        <td className="highlight-cyan font-bold">{r.avgTurnaroundTime.toFixed(2)}</td>
+                        <td className="highlight-purple font-bold">{r.avgResponseTime.toFixed(2)}</td>
+                        <td className="highlight-amber font-bold">{r.cpuUtilization}</td>
+                        <td className="font-bold">{r.contextSwitches}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {/* ── CSS Bar Visualization ── */}
+              <div className="comparison-visuals">
+                <h4 className="visual-subtitle">Average Waiting Time Comparison</h4>
+                <div className="comparison-bars">
+                  {(() => {
+                    const maxWT = Math.max(...comparisonResults.map((r) => r.avgWaitingTime), 1)
+                    return comparisonResults.map((r) => {
+                      const pct = Math.max(8, Math.min(100, (r.avgWaitingTime / maxWT) * 100))
+                      return (
+                        <div key={r.name} className="comp-bar-row">
+                          <span className="comp-bar-label">{r.name}</span>
+                          <div className="comp-bar-track">
+                            <div
+                              className={`comp-bar-fill fill-${r.name.toLowerCase().replace(/\s+/g, '')}`}
+                              style={{ width: `${pct}%` }}
+                            >
+                              <span className="comp-bar-val">{r.avgWaitingTime.toFixed(2)}</span>
+                            </div>
+                          </div>
+                        </div>
+                      )
+                    })
+                  })()}
+                </div>
+              </div>
+            </div>
+          )}
         </section>
 
         {/* ── SCHEDULING METRICS DASHBOARD & RESULTS ── */}
@@ -1413,6 +2123,7 @@ function App() {
                     <thead>
                       <tr>
                         <th>PID</th>
+                        <th>Queue</th>
                         <th>Arrival Time</th>
                         <th>Burst Time</th>
                         <th>Start Time</th>
@@ -1426,6 +2137,11 @@ function App() {
                       {processes.map((p) => (
                         <tr key={p.pid}>
                           <td className="pid-cell">{p.pid}</td>
+                          <td>
+                            <span className={`proc-queue-badge queue-${(p.queue || 'High').toLowerCase()}`}>
+                              {p.queue || 'High'}
+                            </span>
+                          </td>
                           <td>{p.arrivalTime}</td>
                           <td>{p.burstTime}</td>
                           <td>{p.startTime !== null ? p.startTime : '-'}</td>
@@ -1546,7 +2262,7 @@ function App() {
         </section>
 
         {/* ── PROJECT STATUS ── */}
-        <section id="analytics" className="status-section glass-card">
+        <section id="status" className="status-section glass-card">
           <div className="status-inner">
             <div className="status-icon">🚀</div>
             <div>
