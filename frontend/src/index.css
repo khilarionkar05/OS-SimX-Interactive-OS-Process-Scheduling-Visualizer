@@ -75,14 +75,20 @@ a {
 
 /* ── LAYOUT ── */
 .app-shell {
+  width: 100%;
   max-width: 1140px;
+  min-width: 0;
   margin: 0 auto;
   padding: 1.25rem 1.25rem 2.5rem;
+  box-sizing: border-box;
 }
 
 main {
   display: grid;
   gap: 1.75rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 /* ── GLASS / CARD COMPONENT ── */
@@ -92,6 +98,8 @@ main {
   background: var(--bg-surface);
   box-shadow: var(--shadow-md);
   transition: border-color 0.25s ease, box-shadow 0.25s ease, transform 0.25s ease;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .glass-card:hover {
@@ -562,6 +570,9 @@ nav {
   flex-direction: column;
   align-items: center;
   gap: 0;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .cpu-block {
@@ -573,6 +584,7 @@ nav {
   background: linear-gradient(180deg, #FFFFFF 0%, #EFF6FF 100%);
   position: relative;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 .cpu-label {
@@ -679,11 +691,13 @@ nav {
 /* Queue */
 .queue-block {
   width: 100%;
-  max-width: 480px;
+  max-width: 520px;
   padding: 1.25rem;
   text-align: center;
   border: 1px solid #CBD5E1;
   background: #FFFFFF;
+  box-sizing: border-box;
+  min-width: 0;
 }
 
 .queue-label {
@@ -701,6 +715,9 @@ nav {
   justify-content: center;
   gap: 0.5rem;
   flex-wrap: wrap;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .q-empty-text {
@@ -725,6 +742,7 @@ nav {
   border: 1px solid rgba(37, 99, 235, 0.25);
   color: #1D4ED8;
   transition: transform 0.2s, background 0.2s;
+  flex-shrink: 0;
 }
 
 .q-item:hover {
@@ -735,18 +753,26 @@ nav {
 .q-arrow {
   font-size: 1rem;
   color: var(--text-muted);
+  flex-shrink: 0;
 }
 
 /* ── Process States Categories Panel ── */
 .process-states-panel {
   margin-top: 1.25rem;
   padding: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .state-categories-grid {
   display: grid;
-  grid-template-columns: repeat(4, 1fr);
+  grid-template-columns: repeat(4, minmax(0, 1fr));
   gap: 1rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .state-category-column {
@@ -757,6 +783,9 @@ nav {
   border-radius: var(--radius-sm);
   padding: 1rem;
   min-height: 130px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   transition: border-color 0.25s, box-shadow 0.25s;
 }
 
@@ -901,13 +930,20 @@ nav {
 
 .pm-layout {
   display: grid;
-  grid-template-columns: 1fr 1.4fr;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1.45fr);
   gap: 1.25rem;
   align-items: start;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .pm-form {
   padding: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .pm-form-title {
@@ -960,6 +996,8 @@ nav {
   color: var(--text-primary);
   outline: none;
   transition: border-color 0.2s, box-shadow 0.2s;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .algo-dropdown {
@@ -1113,6 +1151,11 @@ nav {
 /* ── Table Card ── */
 .pm-table-wrap {
   padding: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .pm-table-header {
@@ -1120,6 +1163,8 @@ nav {
   justify-content: space-between;
   align-items: center;
   margin-bottom: 1rem;
+  flex-wrap: wrap;
+  gap: 0.5rem;
 }
 
 .btn-danger-sm {
@@ -1168,10 +1213,18 @@ nav {
 
 .pm-table-scroll {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  display: block;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(37, 99, 235, 0.3) rgba(241, 245, 249, 0.8);
 }
 
 .pm-table {
   width: 100%;
+  min-width: 640px;
   border-collapse: collapse;
   font-size: 0.88rem;
 }
@@ -1186,6 +1239,7 @@ nav {
   background: #F8FAFC;
   padding: 0.6rem 0.75rem;
   border-bottom: 1px solid var(--border);
+  white-space: nowrap;
 }
 
 .pm-table tbody tr {
@@ -1202,6 +1256,7 @@ nav {
   font-family: var(--font-mono);
   font-size: 0.86rem;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .pid-cell {
@@ -1219,6 +1274,7 @@ nav {
   letter-spacing: 0.05em;
   text-transform: uppercase;
   font-family: var(--font-mono);
+  white-space: nowrap;
 }
 
 .status-new {
@@ -1254,6 +1310,7 @@ nav {
   font-weight: 700;
   font-family: var(--font-mono);
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .queue-high {
@@ -1289,11 +1346,19 @@ nav {
    ═══════════════════════════════════════════ */
 .comparison-section {
   animation: fadeUp 600ms ease both;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .comparison-empty-card,
 .comparison-table-card {
   padding: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .comparison-table .algo-name-cell {
@@ -1301,6 +1366,7 @@ nav {
   align-items: center;
   gap: 0.5rem;
   color: var(--text-primary);
+  white-space: nowrap;
 }
 
 .algo-badge-tq {
@@ -1312,6 +1378,7 @@ nav {
   border: 1px solid #A5F3FC;
   padding: 0.1rem 0.45rem;
   border-radius: 999px;
+  white-space: nowrap;
 }
 
 /* ── Comparison Bars ── */
@@ -1319,6 +1386,9 @@ nav {
   margin-top: 1.5rem;
   padding-top: 1.25rem;
   border-top: 1px solid var(--border);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .visual-subtitle {
@@ -1334,13 +1404,18 @@ nav {
   display: flex;
   flex-direction: column;
   gap: 0.65rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .comp-bar-row {
   display: grid;
-  grid-template-columns: 120px 1fr;
+  grid-template-columns: minmax(90px, 120px) minmax(0, 1fr);
   align-items: center;
   gap: 0.85rem;
+  width: 100%;
+  min-width: 0;
 }
 
 .comp-bar-label {
@@ -1348,6 +1423,7 @@ nav {
   font-weight: 700;
   font-family: var(--font-mono);
   color: var(--text-secondary);
+  white-space: nowrap;
 }
 
 .comp-bar-track {
@@ -1357,6 +1433,8 @@ nav {
   border: 1px solid var(--border);
   overflow: hidden;
   position: relative;
+  width: 100%;
+  min-width: 0;
 }
 
 .comp-bar-fill {
@@ -1391,6 +1469,9 @@ nav {
    ═══════════════════════════════════════════ */
 .results-section {
   animation: fadeUp 600ms ease both;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .section-header-row {
@@ -1408,14 +1489,21 @@ nav {
 
 .metrics-empty-card {
   padding: 2.5rem 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 /* ── 6 Metrics Dashboard Grid ── */
 .metrics-cards-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 1rem;
   margin-bottom: 1.25rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .metric-dash-card {
@@ -1426,6 +1514,9 @@ nav {
   flex-direction: column;
   justify-content: space-between;
   min-height: 125px;
+  min-width: 0;
+  max-width: 100%;
+  box-sizing: border-box;
   background: #FFFFFF;
   border: 1px solid var(--border);
   box-shadow: var(--shadow-sm);
@@ -1485,6 +1576,11 @@ nav {
 /* ── Process-Level Metrics Table Card ── */
 .proc-metrics-card {
   padding: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .font-bold {
@@ -1502,6 +1598,10 @@ nav {
 /* Timeline Chips */
 .timeline-card {
   padding: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .timeline-chips {
@@ -1509,6 +1609,8 @@ nav {
   flex-wrap: wrap;
   gap: 0.65rem;
   align-items: center;
+  width: 100%;
+  min-width: 0;
 }
 
 .timeline-chip {
@@ -1556,6 +1658,11 @@ nav {
 .gantt-container {
   margin-top: 1.25rem;
   padding: 1.5rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  box-sizing: border-box;
 }
 
 .gantt-header {
@@ -1601,6 +1708,10 @@ nav {
 
 .gantt-scroll-wrap {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
   padding: 0.5rem 0.25rem 1.25rem;
   scrollbar-width: thin;
   scrollbar-color: rgba(37, 99, 235, 0.3) rgba(241, 245, 249, 0.8);
@@ -1621,6 +1732,7 @@ nav {
   background: #F8FAFC;
   padding: 3px;
   border: 1px solid var(--border);
+  min-width: 100%;
 }
 
 .gantt-block {
@@ -1700,6 +1812,7 @@ nav {
   display: flex;
   margin-top: 8px;
   position: relative;
+  min-width: 100%;
 }
 
 .gantt-tick-group {
@@ -1736,12 +1849,18 @@ nav {
    ═══════════════════════════════════════════ */
 .algo-section {
   animation: fadeUp 700ms ease both;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .algorithms-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
   gap: 1rem;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .algo-card {
@@ -1751,6 +1870,8 @@ nav {
   overflow: hidden;
   background: #FFFFFF;
   animation: fadeUp 600ms ease both;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .algo-card::before {
@@ -1808,6 +1929,10 @@ nav {
   animation: fadeUp 750ms ease both;
   border: 1px solid #FDE68A;
   background: linear-gradient(180deg, #FFFFFF 0%, #FFFBEB 100%);
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
 }
 
 .status-inner {
@@ -1872,8 +1997,17 @@ nav {
 }
 
 /* ═══════════════════════════════════════════
-   RESPONSIVE DESIGN
+   RESPONSIVE DESIGN BREAKPOINTS
    ═══════════════════════════════════════════ */
+@media (max-width: 1024px) {
+  .pm-layout {
+    grid-template-columns: 1fr;
+  }
+  .state-categories-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
 @media (max-width: 900px) {
   .hero-stats-strip {
     grid-template-columns: 1fr 1fr;
@@ -1926,11 +2060,11 @@ nav {
   }
 
   .metrics-cards-grid {
-    grid-template-columns: repeat(2, 1fr);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 
   .state-categories-grid {
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
   }
 }
 
