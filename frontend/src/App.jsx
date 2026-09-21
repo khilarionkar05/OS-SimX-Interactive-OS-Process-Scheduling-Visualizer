@@ -107,6 +107,95 @@ function calculateFCFS(procList) {
   }
 }
 
+/* ── Non-Preemptive SJF (Shortest Job First) Scheduling Algorithm ── */
+function calculateSJF(procList) {
+  if (!procList || procList.length === 0) return null
+
+  // 1. Create shallow copies with original index to break ties preserving input order
+  let remaining = procList.map((p, index) => ({ ...p, _origIndex: index }))
+  let currentTime = 0
+  const timeline = []
+  const completedProcesses = []
+
+  while (remaining.length > 0) {
+    // Find all processes that have arrived by currentTime
+    const available = remaining.filter((p) => p.arrivalTime <= currentTime)
+
+    if (available.length === 0) {
+      // CPU is idle until next process arrives
+      const nextArrival = Math.min(...remaining.map((p) => p.arrivalTime))
+      timeline.push({
+        pid: 'IDLE',
+        start: currentTime,
+        end: nextArrival,
+        isIdle: true,
+      })
+      currentTime = nextArrival
+      continue
+    }
+
+    // Sort available by: 1) burstTime asc, 2) arrivalTime asc, 3) _origIndex asc
+    available.sort((a, b) => {
+      if (a.burstTime !== b.burstTime) {
+        return a.burstTime - b.burstTime
+      }
+      if (a.arrivalTime !== b.arrivalTime) {
+        return a.arrivalTime - b.arrivalTime
+      }
+      return a._origIndex - b._origIndex
+    })
+
+    const selected = available[0]
+    const startTime = currentTime
+    const completionTime = startTime + selected.burstTime
+    const turnaroundTime = completionTime - selected.arrivalTime
+    const waitingTime = turnaroundTime - selected.burstTime
+    const responseTime = startTime - selected.arrivalTime
+
+    timeline.push({
+      pid: selected.pid,
+      start: startTime,
+      end: completionTime,
+      isIdle: false,
+    })
+
+    currentTime = completionTime
+
+    completedProcesses.push({
+      ...selected,
+      startTime,
+      completionTime,
+      turnaroundTime,
+      waitingTime,
+      responseTime,
+      remainingTime: 0,
+      status: 'COMPLETED',
+    })
+
+    // Remove selected process from remaining pool
+    remaining = remaining.filter((p) => p.pid !== selected.pid)
+  }
+
+  // Restore original ordering for the table
+  completedProcesses.sort((a, b) => a._origIndex - b._origIndex)
+  completedProcesses.forEach((p) => delete p._origIndex)
+
+  const n = completedProcesses.length
+  const totalWT = completedProcesses.reduce((acc, p) => acc + p.waitingTime, 0)
+  const totalTAT = completedProcesses.reduce((acc, p) => acc + p.turnaroundTime, 0)
+  const totalRT = completedProcesses.reduce((acc, p) => acc + p.responseTime, 0)
+
+  return {
+    processes: completedProcesses,
+    timeline,
+    metrics: {
+      avgWaitingTime: (totalWT / n).toFixed(2),
+      avgTurnaroundTime: (totalTAT / n).toFixed(2),
+      avgResponseTime: (totalRT / n).toFixed(2),
+    },
+  }
+}
+
 function App() {
   /* ── Process Manager State ── */
   const [processes, setProcesses] = useState([])
@@ -118,6 +207,7 @@ function App() {
 
   /* ── Scheduling State ── */
   const [selectedAlgorithm, setSelectedAlgorithm] = useState('FCFS')
+  const [lastExecutedAlgo, setLastExecutedAlgo] = useState('')
   const [timeline, setTimeline] = useState([])
   const [metrics, setMetrics] = useState(null)
 
@@ -192,17 +282,25 @@ function App() {
     if (e.key === 'Enter') addProcess()
   }
 
-  const handleRunFCFS = () => {
+  const handleRunAlgorithm = () => {
     if (processes.length === 0) {
       setError('Please add at least one process or load the example.')
       return
     }
     setError('')
-    const result = calculateFCFS(processes)
+
+    let result = null
+    if (selectedAlgorithm === 'FCFS') {
+      result = calculateFCFS(processes)
+    } else if (selectedAlgorithm === 'SJF') {
+      result = calculateSJF(processes)
+    }
+
     if (result) {
       setProcesses(result.processes)
       setTimeline(result.timeline)
       setMetrics(result.metrics)
+      setLastExecutedAlgo(selectedAlgorithm)
     }
   }
 
@@ -363,11 +461,12 @@ function App() {
                   onChange={(e) => setSelectedAlgorithm(e.target.value)}
                 >
                   <option value="FCFS">FCFS (First Come First Serve)</option>
+                  <option value="SJF">SJF (Shortest Job First)</option>
                 </select>
                 <button
                   type="button"
                   className="btn-run-algo"
-                  onClick={handleRunFCFS}
+                  onClick={handleRunAlgorithm}
                 >
                   ▶ Run {selectedAlgorithm}
                 </button>
@@ -454,7 +553,7 @@ function App() {
         {/* ── SCHEDULING RESULTS & TIMELINE ── */}
         {metrics && (
           <section className="results-section">
-            <h2 className="section-title">FCFS Scheduling Result</h2>
+            <h2 className="section-title">{lastExecutedAlgo || selectedAlgorithm} Scheduling Result</h2>
 
             <div className="results-grid">
               {/* Summary Metrics Card */}
@@ -583,7 +682,7 @@ function App() {
             <div className="status-icon">🚀</div>
             <div>
               <h2 className="status-title">Scheduling Engine</h2>
-              <p className="status-label">FCFS Active &bull; More Coming Next</p>
+              <p className="status-label">FCFS &bull; SJF Active &bull; More Coming Next</p>
             </div>
           </div>
         </section>
