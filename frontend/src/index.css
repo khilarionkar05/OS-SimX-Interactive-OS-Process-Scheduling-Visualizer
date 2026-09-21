@@ -924,6 +924,205 @@ nav {
   margin-top: 0.15rem;
 }
 
+/* ── Gantt Chart Visualizer ── */
+.gantt-container {
+  margin-top: 1.25rem;
+  padding: 1.5rem;
+}
+
+.gantt-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.75rem;
+  margin-bottom: 1.25rem;
+}
+
+.gantt-header .result-card-title {
+  margin-bottom: 0;
+}
+
+/* Legend */
+.gantt-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.6rem;
+  align-items: center;
+}
+
+.legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.78rem;
+  font-family: var(--font-mono);
+  font-weight: 600;
+  color: var(--text-secondary);
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  background: rgba(10, 16, 34, 0.6);
+  border: 1px solid var(--border);
+}
+
+.legend-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+/* Scroll Container */
+.gantt-scroll-wrap {
+  overflow-x: auto;
+  padding: 0.5rem 0.25rem 1.25rem;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(99, 102, 241, 0.3) rgba(10, 16, 34, 0.5);
+}
+
+.gantt-scroll-wrap::-webkit-scrollbar {
+  height: 6px;
+}
+
+.gantt-scroll-wrap::-webkit-scrollbar-track {
+  background: rgba(10, 16, 34, 0.5);
+  border-radius: 4px;
+}
+
+.gantt-scroll-wrap::-webkit-scrollbar-thumb {
+  background: rgba(99, 102, 241, 0.35);
+  border-radius: 4px;
+}
+
+.gantt-chart {
+  min-width: 100%;
+  display: flex;
+  flex-direction: column;
+  padding: 0 4px;
+}
+
+/* Gantt Bars Row */
+.gantt-bar-row {
+  display: flex;
+  gap: 3px;
+  min-height: 62px;
+  border-radius: var(--radius-sm);
+  background: rgba(10, 16, 34, 0.7);
+  padding: 3px;
+  border: 1px solid var(--border);
+}
+
+.gantt-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.35rem;
+  border-radius: 6px;
+  cursor: default;
+  transition: transform 0.2s ease, filter 0.2s ease, box-shadow 0.2s ease;
+  position: relative;
+  overflow: hidden;
+}
+
+.gantt-block:hover {
+  transform: translateY(-2px);
+  filter: brightness(1.15);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.4);
+}
+
+.gantt-block-pid {
+  font-family: var(--font-mono);
+  font-weight: 800;
+  font-size: 0.95rem;
+  letter-spacing: 0.02em;
+}
+
+.gantt-block-range {
+  font-family: var(--font-mono);
+  font-size: 0.75rem;
+  opacity: 0.9;
+  margin-top: 0.15rem;
+}
+
+/* Process Specific Color Themes */
+.block-p1, .legend-p1 .legend-dot { background: linear-gradient(135deg, #4f46e5, #06b6d4); color: #fff; }
+.block-p2, .legend-p2 .legend-dot { background: linear-gradient(135deg, #0d9488, #10b981); color: #fff; }
+.block-p3, .legend-p3 .legend-dot { background: linear-gradient(135deg, #7c3aed, #c084fc); color: #fff; }
+.block-p4, .legend-p4 .legend-dot { background: linear-gradient(135deg, #d97706, #fbbf24); color: #1e1b18; }
+.block-p5, .legend-p5 .legend-dot { background: linear-gradient(135deg, #e11d48, #f472b6); color: #fff; }
+.block-p6, .legend-p6 .legend-dot { background: linear-gradient(135deg, #0284c7, #38bdf8); color: #fff; }
+.gantt-proc:not(.block-p1):not(.block-p2):not(.block-p3):not(.block-p4):not(.block-p5):not(.block-p6) {
+  background: linear-gradient(135deg, #6366f1, #3b82f6);
+  color: #fff;
+}
+.legend-proc:not(.legend-p1):not(.legend-p2):not(.legend-p3):not(.legend-p4):not(.legend-p5):not(.legend-p6) .legend-dot {
+  background: #6366f1;
+}
+
+/* Idle Block Styling */
+.gantt-idle {
+  background: repeating-linear-gradient(
+    45deg,
+    rgba(30, 41, 59, 0.8),
+    rgba(30, 41, 59, 0.8) 8px,
+    rgba(51, 65, 85, 0.5) 8px,
+    rgba(51, 65, 85, 0.5) 16px
+  );
+  border: 1px dashed rgba(148, 163, 184, 0.35);
+  color: var(--text-muted);
+}
+
+.legend-idle .legend-dot {
+  background: #64748b;
+}
+
+/* Time Scale Axis */
+.gantt-time-axis {
+  display: flex;
+  margin-top: 8px;
+  position: relative;
+}
+
+.gantt-tick-group {
+  display: flex;
+  justify-content: space-between;
+  position: relative;
+  padding: 0 1px;
+}
+
+.gantt-tick-label {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-secondary);
+  line-height: 1;
+}
+
+.gantt-tick-label.tick-start {
+  transform: translateX(-50%);
+}
+
+.gantt-tick-label.tick-end {
+  transform: translateX(50%);
+}
+
+.gantt-tick-mark {
+  position: absolute;
+  top: -8px;
+  width: 1px;
+  height: 6px;
+  background: rgba(148, 163, 184, 0.35);
+}
+
+.tick-start-mark {
+  left: 0;
+}
+
+.tick-end-mark {
+  right: 0;
+}
+
 /* ═══════════════════════════════════════════
    7. PROJECT STATUS
    ═══════════════════════════════════════════ */

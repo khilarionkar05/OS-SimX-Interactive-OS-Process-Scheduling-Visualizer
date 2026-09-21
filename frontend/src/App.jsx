@@ -492,6 +492,70 @@ function App() {
                 </div>
               </div>
             </div>
+
+            {/* ── GANTT CHART VISUALIZATION ── */}
+            <div className="glass-card gantt-container">
+              <div className="gantt-header">
+                <h3 className="result-card-title">Gantt Chart (CPU Timeline)</h3>
+                <div className="gantt-legend">
+                  {Array.from(new Set(timeline.map((t) => t.pid))).map((pid) => (
+                    <span
+                      key={pid}
+                      className={`legend-item ${pid === 'IDLE' ? 'legend-idle' : `legend-proc legend-${pid.toLowerCase()}`}`}
+                    >
+                      <span className="legend-dot"></span>
+                      {pid}
+                    </span>
+                  ))}
+                </div>
+              </div>
+
+              <div className="gantt-scroll-wrap">
+                <div className="gantt-chart">
+                  {/* Process Bars Row */}
+                  <div className="gantt-bar-row">
+                    {timeline.map((seg, idx) => {
+                      const duration = seg.end - seg.start
+                      return (
+                        <div
+                          key={idx}
+                          className={`gantt-block ${seg.isIdle ? 'gantt-idle' : `gantt-proc block-${seg.pid.toLowerCase()}`}`}
+                          style={{ flex: `${duration} 0 ${Math.max(70, duration * 28)}px` }}
+                          title={`${seg.pid}: ${seg.start} → ${seg.end} (${duration} units)`}
+                        >
+                          <span className="gantt-block-pid">{seg.pid}</span>
+                          <span className="gantt-block-range">{seg.start} → {seg.end}</span>
+                        </div>
+                      )
+                    })}
+                  </div>
+
+                  {/* Time Scale Axis */}
+                  <div className="gantt-time-axis">
+                    {timeline.map((seg, idx) => {
+                      const duration = seg.end - seg.start
+                      const isLast = idx === timeline.length - 1
+                      return (
+                        <div
+                          key={idx}
+                          className="gantt-tick-group"
+                          style={{ flex: `${duration} 0 ${Math.max(70, duration * 28)}px` }}
+                        >
+                          <span className="gantt-tick-mark tick-start-mark"></span>
+                          <span className="gantt-tick-label tick-start">{seg.start}</span>
+                          {isLast && (
+                            <>
+                              <span className="gantt-tick-mark tick-end-mark"></span>
+                              <span className="gantt-tick-label tick-end">{seg.end}</span>
+                            </>
+                          )}
+                        </div>
+                      )
+                    })}
+                  </div>
+                </div>
+              </div>
+            </div>
           </section>
         )}
 
