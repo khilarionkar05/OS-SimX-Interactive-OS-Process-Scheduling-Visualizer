@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useState, useEffect } from 'react'
 
 const algorithms = [
   { name: 'FCFS', desc: 'First Come, First Served — processes execute in arrival order.' },
@@ -423,6 +423,142 @@ function calculateRoundRobin(procList, timeQuantum = 2) {
   }
 }
 
+/* ── Preemptive SRTF (Shortest Remaining Time First) Scheduling Algorithm ── */
+function calculateSRTF(procList) {
+  if (!procList || procList.length === 0) return null
+
+  // 1. Prepare copy of processes with tracking fields
+  const procs = procList.map((p, index) => ({
+    ...p,
+    _origIndex: index,
+    remainingTime: p.burstTime,
+    startTime: null,
+    completionTime: null,
+    turnaroundTime: null,
+    waitingTime: null,
+    responseTime: null,
+    status: 'NEW',
+  }))
+
+  let currentTime = 0
+  let completedCount = 0
+  const totalProcesses = procs.length
+  const rawTicks = []
+
+  while (completedCount < totalProcesses) {
+    // Find all arrived and uncompleted processes
+    const available = procs.filter(
+      (p) => p.arrivalTime <= currentTime && p.remainingTime > 0
+    )
+
+    if (available.length === 0) {
+      // CPU is idle
+      rawTicks.push({ pid: 'IDLE', isIdle: true })
+      currentTime++
+      continue
+    }
+
+    // Sort available by: 1) remainingTime asc, 2) arrivalTime asc, 3) _origIndex asc
+    available.sort((a, b) => {
+      if (a.remainingTime !== b.remainingTime) {
+        return a.remainingTime - b.remainingTime
+      }
+      if (a.arrivalTime !== b.arrivalTime) {
+        return a.arrivalTime - b.arrivalTime
+      }
+      return a._origIndex - b._origIndex
+    })
+
+    const current = available[0]
+
+    // Set first response/start time
+    if (current.startTime === null) {
+      current.startTime = currentTime
+      current.responseTime = currentTime - current.arrivalTime
+    }
+
+    rawTicks.push({ pid: current.pid, isIdle: false })
+    current.remainingTime--
+    currentTime++
+
+    if (current.remainingTime === 0) {
+      current.completionTime = currentTime
+      current.turnaroundTime = current.completionTime - current.arrivalTime
+      current.waitingTime = current.turnaroundTime - current.burstTime
+      current.status = 'COMPLETED'
+      completedCount++
+    }
+  }
+
+  // Compress raw ticks into continuous segments and count context switches
+  const timeline = []
+  let contextSwitches = 0
+  let isFirstProcessAssigned = false
+  let lastProcessPid = null
+
+  if (rawTicks.length > 0) {
+    let currentSeg = {
+      pid: rawTicks[0].pid,
+      start: 0,
+      end: 1,
+      isIdle: rawTicks[0].isIdle,
+    }
+
+    if (!rawTicks[0].isIdle) {
+      isFirstProcessAssigned = true
+      lastProcessPid = rawTicks[0].pid
+    }
+
+    for (let i = 1; i < rawTicks.length; i++) {
+      const tick = rawTicks[i]
+      if (tick.pid === currentSeg.pid) {
+        currentSeg.end++
+      } else {
+        timeline.push(currentSeg)
+
+        // Context switch tracking
+        if (!tick.isIdle) {
+          if (!isFirstProcessAssigned) {
+            isFirstProcessAssigned = true
+            lastProcessPid = tick.pid
+          } else if (lastProcessPid !== tick.pid) {
+            contextSwitches++
+            lastProcessPid = tick.pid
+          }
+        }
+
+        currentSeg = {
+          pid: tick.pid,
+          start: i,
+          end: i + 1,
+          isIdle: tick.isIdle,
+        }
+      }
+    }
+    timeline.push(currentSeg)
+  }
+
+  // Restore original ordering
+  procs.sort((a, b) => a._origIndex - b._origIndex)
+  procs.forEach((p) => delete p._origIndex)
+
+  const n = procs.length
+  const totalWT = procs.reduce((acc, p) => acc + p.waitingTime, 0)
+  const totalTAT = procs.reduce((acc, p) => acc + p.turnaroundTime, 0)
+  const totalRT = procs.reduce((acc, p) => acc + p.responseTime, 0)
+
+  return {
+    processes: procs,
+    timeline,
+    metrics: {
+      avgWaitingTime: (totalWT / n).toFixed(2),
+      avgTurnaroundTime: (totalTAT / n).toFixed(2),
+      avgResponseTime: (totalRT / n).toFixed(2),
+      contextSwitches,
+    },
+  }
+}
+
 function App() {
   /* ── Process Manager State ── */
   const [processes, setProcesses] = useState([])
@@ -438,6 +574,37 @@ function App() {
   const [timeQuantum, setTimeQuantum] = useState(2)
   const [timeline, setTimeline] = useState([])
   const [metrics, setMetrics] = useState(null)
+
+  /* ── Interactive Simulation State ── */
+  const [simTime, setSimTime] = useState(0)
+  const [isPlaying, setIsPlaying] = useState(false)
+  const [speed, setSpeed] = useState('normal') // 'slow' | 'normal' | 'fast'
+
+  const maxTime = timeline.length > 0 ? timeline[timeline.length - 1].end : 0
+
+  /* ── Simulation Animation Timer Effect ── */
+  useEffect(() => {
+    if (!isPlaying || timeline.length === 0) return
+
+    const speedIntervals = { slow: 1200, normal: 600, fast: 250 }
+    const intervalMs = speedIntervals[speed] || 600
+
+    const interval = setInterval(() => {
+      setSimTime((prev) => {
+        if (prev >= maxTime) {
+          setIsPlaying(false)
+          return prev
+        }
+        const nextTime = prev + 1
+        if (nextTime >= maxTime) {
+          setIsPlaying(false)
+        }
+        return nextTime
+      })
+    }, intervalMs)
+
+    return () => clearInterval(interval)
+  }, [isPlaying, timeline, speed, maxTime])
 
   /* ── Handlers ── */
   const addProcess = () => {
@@ -477,6 +644,8 @@ function App() {
     setNextId((prev) => prev + 1)
     setTimeline([])
     setMetrics(null)
+    setIsPlaying(false)
+    setSimTime(0)
 
     // Reset form
     setArrivalTime('')
@@ -488,6 +657,8 @@ function App() {
     setProcesses((prev) => prev.filter((p) => p.pid !== pid))
     setTimeline([])
     setMetrics(null)
+    setIsPlaying(false)
+    setSimTime(0)
   }
 
   const clearAll = () => {
@@ -496,6 +667,8 @@ function App() {
     setError('')
     setTimeline([])
     setMetrics(null)
+    setIsPlaying(false)
+    setSimTime(0)
   }
 
   const loadExample = () => {
@@ -504,6 +677,8 @@ function App() {
     setError('')
     setTimeline([])
     setMetrics(null)
+    setIsPlaying(false)
+    setSimTime(0)
   }
 
   const handleKeyDown = (e) => {
@@ -513,14 +688,14 @@ function App() {
   const handleRunAlgorithm = () => {
     if (processes.length === 0) {
       setError('Please add at least one process or load the example.')
-      return
+      return null
     }
 
     if (selectedAlgorithm === 'Round Robin') {
       const tqNum = Number(timeQuantum)
       if (isNaN(tqNum) || tqNum <= 0) {
         setError('Time Quantum must be a positive number greater than 0.')
-        return
+        return null
       }
     }
 
@@ -531,6 +706,8 @@ function App() {
       result = calculateFCFS(processes)
     } else if (selectedAlgorithm === 'SJF') {
       result = calculateSJF(processes)
+    } else if (selectedAlgorithm === 'SRTF') {
+      result = calculateSRTF(processes)
     } else if (selectedAlgorithm === 'Priority') {
       result = calculatePriority(processes)
     } else if (selectedAlgorithm === 'Round Robin') {
@@ -542,8 +719,84 @@ function App() {
       setTimeline(result.timeline)
       setMetrics(result.metrics)
       setLastExecutedAlgo(selectedAlgorithm)
+      setIsPlaying(false)
+      setSimTime(0)
+      return result
+    }
+    return null
+  }
+
+  /* ── Interactive Simulation Controls ── */
+  const handleStartSim = () => {
+    if (processes.length === 0) {
+      setError('Please add at least one process or load the example.')
+      return
+    }
+    if (timeline.length === 0) {
+      const res = handleRunAlgorithm()
+      if (res && res.timeline.length > 0) {
+        setSimTime(0)
+        setIsPlaying(true)
+      }
+      return
+    }
+    if (simTime >= maxTime) {
+      setSimTime(0)
+    }
+    setIsPlaying(true)
+  }
+
+  const handlePauseSim = () => {
+    setIsPlaying(false)
+  }
+
+  const handleStepSim = () => {
+    if (processes.length === 0) {
+      setError('Please add at least one process or load the example.')
+      return
+    }
+    setIsPlaying(false)
+    if (timeline.length === 0) {
+      const res = handleRunAlgorithm()
+      if (res && res.timeline.length > 0) {
+        setSimTime(1)
+      }
+      return
+    }
+    setSimTime((prev) => Math.min(maxTime, prev + 1))
+  }
+
+  const handleResetSim = () => {
+    setIsPlaying(false)
+    setSimTime(0)
+  }
+
+  /* ── Live State Computation at simTime ── */
+  let activeSegment = null
+  let currentRunningPid = 'IDLE'
+  let isCompletedAll = false
+
+  if (timeline.length > 0) {
+    if (simTime >= maxTime) {
+      isCompletedAll = true
+      currentRunningPid = 'DONE'
+    } else {
+      activeSegment = timeline.find((seg) => seg.start <= simTime && simTime < seg.end)
+      if (activeSegment) {
+        currentRunningPid = activeSegment.isIdle ? 'IDLE' : activeSegment.pid
+      }
     }
   }
+
+  const getProcessLiveStatus = (p) => {
+    if (timeline.length === 0) return p.status
+    if (simTime < p.arrivalTime) return 'NEW'
+    if (p.completionTime !== null && simTime >= p.completionTime) return 'COMPLETED'
+    if (p.pid === currentRunningPid) return 'RUNNING'
+    return 'READY'
+  }
+
+  const readyQueueProcesses = processes.filter((p) => getProcessLiveStatus(p) === 'READY')
 
   return (
     <div className="app-shell">
@@ -583,19 +836,102 @@ function App() {
           </div>
         </section>
 
-        {/* ── CPU VISUALIZATION ── */}
+        {/* ── CPU VISUALIZATION & INTERACTIVE CONTROLS ── */}
         <section id="simulator" className="cpu-section">
-          <h2 className="section-title">CPU Visualization</h2>
+          <h2 className="section-title">CPU Visualization &amp; Live Simulation</h2>
+
+          {/* Interactive Controls Bar */}
+          <div className="sim-controls-panel glass-card">
+            <div className="sim-control-item">
+              <span className="sim-ctrl-label">Current Time</span>
+              <span className="sim-clock-val">
+                {timeline.length > 0 ? (
+                  <>
+                    <strong className="clock-num">{simTime}</strong>
+                    <span className="clock-max"> / {maxTime}</span>
+                  </>
+                ) : (
+                  <strong className="clock-num">0</strong>
+                )}
+              </span>
+            </div>
+
+            <div className="sim-action-buttons">
+              {!isPlaying ? (
+                <button type="button" className="btn-ctrl-play" onClick={handleStartSim}>
+                  ▶ Start
+                </button>
+              ) : (
+                <button type="button" className="btn-ctrl-pause" onClick={handlePauseSim}>
+                  ⏸ Pause
+                </button>
+              )}
+              <button
+                type="button"
+                className="btn-ctrl-step"
+                onClick={handleStepSim}
+                disabled={timeline.length > 0 && simTime >= maxTime}
+              >
+                ⏭ Step
+              </button>
+              <button type="button" className="btn-ctrl-reset" onClick={handleResetSim}>
+                ↻ Reset
+              </button>
+            </div>
+
+            <div className="sim-speed-selector">
+              <span className="sim-ctrl-label">Speed</span>
+              <div className="speed-pills">
+                {['slow', 'normal', 'fast'].map((s) => (
+                  <button
+                    key={s}
+                    type="button"
+                    className={`speed-pill ${speed === s ? 'active' : ''}`}
+                    onClick={() => setSpeed(s)}
+                  >
+                    {s.charAt(0).toUpperCase() + s.slice(1)}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
           <div className="cpu-vis-wrapper">
             <div className="cpu-block glass-card">
               <div className="cpu-label">CPU ⚡</div>
               <div className="cpu-process running-pulse">
-                {timeline.length > 0
-                  ? `${timeline[0].pid} ${timeline[0].isIdle ? 'IDLE' : 'RUNNING'}`
-                  : 'P1 RUNNING'}
-                <span className="status-badge">
-                  {timeline.length > 0 ? (timeline[0].isIdle ? 'IDLE' : 'RUNNING') : 'RUNNING'}
-                </span>
+                {timeline.length > 0 ? (
+                  isCompletedAll ? (
+                    <>
+                      ALL COMPLETED
+                      <span className="status-badge status-completed">DONE</span>
+                    </>
+                  ) : currentRunningPid === 'IDLE' ? (
+                    <>
+                      CPU IDLE
+                      <span
+                        className="status-badge"
+                        style={{
+                          color: 'var(--amber)',
+                          background: 'rgba(251,191,36,0.15)',
+                          borderColor: 'rgba(251,191,36,0.3)',
+                        }}
+                      >
+                        IDLE
+                      </span>
+                    </>
+                  ) : (
+                    <>
+                      {currentRunningPid} RUNNING
+                      <span className="status-badge">RUNNING</span>
+                    </>
+                  )
+                ) : (
+                  <>
+                    P1 RUNNING
+                    <span className="status-badge">STANDBY</span>
+                  </>
+                )}
               </div>
             </div>
 
@@ -607,7 +943,18 @@ function App() {
             <div className="queue-block glass-card">
               <div className="queue-label">READY QUEUE</div>
               <div className="queue-items">
-                {processes.length > 0 ? (
+                {timeline.length > 0 ? (
+                  readyQueueProcesses.length > 0 ? (
+                    readyQueueProcesses.map((p, idx) => (
+                      <span key={p.pid} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                        <span className="q-item">{p.pid}</span>
+                        {idx < readyQueueProcesses.length - 1 && <span className="q-arrow">→</span>}
+                      </span>
+                    ))
+                  ) : (
+                    <span className="q-empty-text">Queue Empty</span>
+                  )
+                ) : processes.length > 0 ? (
                   processes.map((p, idx) => (
                     <span key={p.pid} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
                       <span className="q-item">{p.pid}</span>
@@ -703,6 +1050,7 @@ function App() {
                 >
                   <option value="FCFS">FCFS (First Come First Serve)</option>
                   <option value="SJF">SJF (Shortest Job First)</option>
+                  <option value="SRTF">SRTF (Shortest Remaining Time First)</option>
                   <option value="Priority">Priority (Non-Preemptive)</option>
                   <option value="Round Robin">Round Robin (Preemptive)</option>
                 </select>
@@ -785,8 +1133,8 @@ function App() {
                           <td>{p.waitingTime !== null ? p.waitingTime : '-'}</td>
                           <td>{p.responseTime !== null ? p.responseTime : '-'}</td>
                           <td>
-                            <span className={`proc-status-badge status-${p.status.toLowerCase()}`}>
-                              {p.status}
+                            <span className={`proc-status-badge status-${getProcessLiveStatus(p).toLowerCase()}`}>
+                              {getProcessLiveStatus(p)}
                             </span>
                           </td>
                           <td>
@@ -880,10 +1228,14 @@ function App() {
                   <div className="gantt-bar-row">
                     {timeline.map((seg, idx) => {
                       const duration = seg.end - seg.start
+                      const isActive =
+                        timeline.length > 0 &&
+                        seg.start <= simTime &&
+                        (simTime < seg.end || (simTime === maxTime && idx === timeline.length - 1))
                       return (
                         <div
                           key={idx}
-                          className={`gantt-block ${seg.isIdle ? 'gantt-idle' : `gantt-proc block-${seg.pid.toLowerCase()}`}`}
+                          className={`gantt-block ${seg.isIdle ? 'gantt-idle' : `gantt-proc block-${seg.pid.toLowerCase()}`} ${isActive ? 'gantt-block-active' : ''}`}
                           style={{ flex: `${duration} 0 ${Math.max(70, duration * 28)}px` }}
                           title={`${seg.pid}: ${seg.start} → ${seg.end} (${duration} units)`}
                         >
@@ -947,7 +1299,7 @@ function App() {
             <div className="status-icon">🚀</div>
             <div>
               <h2 className="status-title">Scheduling Engine</h2>
-              <p className="status-label">FCFS &bull; SJF &bull; Priority &bull; Round Robin Active</p>
+              <p className="status-label">FCFS &bull; SJF &bull; SRTF &bull; Priority &bull; Round Robin Active</p>
             </div>
           </div>
         </section>
