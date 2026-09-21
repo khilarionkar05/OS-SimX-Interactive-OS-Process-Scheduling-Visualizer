@@ -16,9 +16,9 @@ const createProcess = ({ pid, arrivalTime, burstTime, priority }) => ({
   remainingTime: burstTime,
   startTime: null,
   completionTime: null,
-  waitingTime: 0,
-  turnaroundTime: 0,
-  responseTime: 0,
+  waitingTime: null,
+  turnaroundTime: null,
+  responseTime: null,
   status: 'NEW',
 })
 
@@ -29,6 +29,84 @@ const EXAMPLE_PROCESSES = [
   createProcess({ pid: 'P4', arrivalTime: 3, burstTime: 2, priority: 2 }),
 ]
 
+/* ── Pure FCFS Scheduling Algorithm ── */
+function calculateFCFS(procList) {
+  if (!procList || procList.length === 0) return null
+
+  // 1. Create shallow copies with original index to preserve input order for ties
+  const indexed = procList.map((p, index) => ({ ...p, _origIndex: index }))
+
+  // 2. Stable sort by Arrival Time ascending
+  indexed.sort((a, b) => {
+    if (a.arrivalTime !== b.arrivalTime) {
+      return a.arrivalTime - b.arrivalTime
+    }
+    return a._origIndex - b._origIndex
+  })
+
+  let currentTime = 0
+  const timeline = []
+  const completedProcesses = []
+
+  for (const p of indexed) {
+    // Check if CPU is idle before process arrival
+    if (currentTime < p.arrivalTime) {
+      timeline.push({
+        pid: 'IDLE',
+        start: currentTime,
+        end: p.arrivalTime,
+        isIdle: true,
+      })
+      currentTime = p.arrivalTime
+    }
+
+    const startTime = currentTime
+    const completionTime = startTime + p.burstTime
+    const turnaroundTime = completionTime - p.arrivalTime
+    const waitingTime = turnaroundTime - p.burstTime
+    const responseTime = startTime - p.arrivalTime
+
+    timeline.push({
+      pid: p.pid,
+      start: startTime,
+      end: completionTime,
+      isIdle: false,
+    })
+
+    currentTime = completionTime
+
+    completedProcesses.push({
+      ...p,
+      startTime,
+      completionTime,
+      turnaroundTime,
+      waitingTime,
+      responseTime,
+      remainingTime: 0,
+      status: 'COMPLETED',
+    })
+  }
+
+  // Restore original ordering for the table
+  completedProcesses.sort((a, b) => a._origIndex - b._origIndex)
+  completedProcesses.forEach((p) => delete p._origIndex)
+
+  const n = completedProcesses.length
+  const totalWT = completedProcesses.reduce((acc, p) => acc + p.waitingTime, 0)
+  const totalTAT = completedProcesses.reduce((acc, p) => acc + p.turnaroundTime, 0)
+  const totalRT = completedProcesses.reduce((acc, p) => acc + p.responseTime, 0)
+
+  return {
+    processes: completedProcesses,
+    timeline,
+    metrics: {
+      avgWaitingTime: (totalWT / n).toFixed(2),
+      avgTurnaroundTime: (totalTAT / n).toFixed(2),
+      avgResponseTime: (totalRT / n).toFixed(2),
+    },
+  }
+}
+
 function App() {
   /* ── Process Manager State ── */
   const [processes, setProcesses] = useState([])
@@ -38,13 +116,17 @@ function App() {
   const [priority, setPriority] = useState('')
   const [error, setError] = useState('')
 
+  /* ── Scheduling State ── */
+  const [selectedAlgorithm, setSelectedAlgorithm] = useState('FCFS')
+  const [timeline, setTimeline] = useState([])
+  const [metrics, setMetrics] = useState(null)
+
   /* ── Handlers ── */
   const addProcess = () => {
     const at = Number(arrivalTime)
     const bt = Number(burstTime)
     const pr = Number(priority)
 
-    // Validation
     if (arrivalTime === '' || burstTime === '' || priority === '') {
       setError('All fields are required.')
       return
@@ -75,6 +157,8 @@ function App() {
     })
     setProcesses((prev) => [...prev, newProcess])
     setNextId((prev) => prev + 1)
+    setTimeline([])
+    setMetrics(null)
 
     // Reset form
     setArrivalTime('')
@@ -84,22 +168,42 @@ function App() {
 
   const deleteProcess = (pid) => {
     setProcesses((prev) => prev.filter((p) => p.pid !== pid))
+    setTimeline([])
+    setMetrics(null)
   }
 
   const clearAll = () => {
     setProcesses([])
     setNextId(1)
     setError('')
+    setTimeline([])
+    setMetrics(null)
   }
 
   const loadExample = () => {
     setProcesses(EXAMPLE_PROCESSES)
     setNextId(EXAMPLE_PROCESSES.length + 1)
     setError('')
+    setTimeline([])
+    setMetrics(null)
   }
 
   const handleKeyDown = (e) => {
     if (e.key === 'Enter') addProcess()
+  }
+
+  const handleRunFCFS = () => {
+    if (processes.length === 0) {
+      setError('Please add at least one process or load the example.')
+      return
+    }
+    setError('')
+    const result = calculateFCFS(processes)
+    if (result) {
+      setProcesses(result.processes)
+      setTimeline(result.timeline)
+      setMetrics(result.metrics)
+    }
   }
 
   return (
@@ -131,12 +235,12 @@ function App() {
             Simulate. Visualize. Analyze. Understand CPU Scheduling.
           </p>
           <div className="hero-actions">
-            <button type="button" className="btn-primary">
+            <a href="#simulator" className="btn-primary">
               ▶ Start Simulation
-            </button>
-            <button type="button" className="btn-secondary">
+            </a>
+            <a href="#algorithms" className="btn-secondary">
               ⚡ Explore Algorithms
-            </button>
+            </a>
           </div>
         </section>
 
@@ -146,7 +250,14 @@ function App() {
           <div className="cpu-vis-wrapper">
             <div className="cpu-block glass-card">
               <div className="cpu-label">CPU ⚡</div>
-              <div className="cpu-process running-pulse">P1 <span className="status-badge">RUNNING</span></div>
+              <div className="cpu-process running-pulse">
+                {timeline.length > 0
+                  ? `${timeline[0].pid} ${timeline[0].isIdle ? 'IDLE' : 'RUNNING'}`
+                  : 'P1 RUNNING'}
+                <span className="status-badge">
+                  {timeline.length > 0 ? (timeline[0].isIdle ? 'IDLE' : 'RUNNING') : 'RUNNING'}
+                </span>
+              </div>
             </div>
 
             <div className="connector">
@@ -157,13 +268,24 @@ function App() {
             <div className="queue-block glass-card">
               <div className="queue-label">READY QUEUE</div>
               <div className="queue-items">
-                <span className="q-item">P2</span>
-                <span className="q-arrow">→</span>
-                <span className="q-item">P3</span>
-                <span className="q-arrow">→</span>
-                <span className="q-item">P4</span>
-                <span className="q-arrow">→</span>
-                <span className="q-item">P1</span>
+                {processes.length > 0 ? (
+                  processes.map((p, idx) => (
+                    <span key={p.pid} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
+                      <span className="q-item">{p.pid}</span>
+                      {idx < processes.length - 1 && <span className="q-arrow">→</span>}
+                    </span>
+                  ))
+                ) : (
+                  <>
+                    <span className="q-item">P2</span>
+                    <span className="q-arrow">→</span>
+                    <span className="q-item">P3</span>
+                    <span className="q-arrow">→</span>
+                    <span className="q-item">P4</span>
+                    <span className="q-arrow">→</span>
+                    <span className="q-item">P1</span>
+                  </>
+                )}
               </div>
             </div>
           </div>
@@ -230,6 +352,26 @@ function App() {
                   📋 Load Example
                 </button>
               </div>
+
+              {/* ── ALGORITHM CONTROLS BAR ── */}
+              <div className="algo-control-box">
+                <label className="algo-select-label" htmlFor="algo-select">Algorithm</label>
+                <select
+                  id="algo-select"
+                  className="algo-dropdown"
+                  value={selectedAlgorithm}
+                  onChange={(e) => setSelectedAlgorithm(e.target.value)}
+                >
+                  <option value="FCFS">FCFS (First Come First Serve)</option>
+                </select>
+                <button
+                  type="button"
+                  className="btn-run-algo"
+                  onClick={handleRunFCFS}
+                >
+                  ▶ Run {selectedAlgorithm}
+                </button>
+              </div>
             </div>
 
             {/* Process Table */}
@@ -263,6 +405,11 @@ function App() {
                         <th>Arrival</th>
                         <th>Burst</th>
                         <th>Priority</th>
+                        <th>Start</th>
+                        <th>Completion</th>
+                        <th>Turnaround</th>
+                        <th>Waiting</th>
+                        <th>Response</th>
                         <th>Status</th>
                         <th></th>
                       </tr>
@@ -274,6 +421,11 @@ function App() {
                           <td>{p.arrivalTime}</td>
                           <td>{p.burstTime}</td>
                           <td>{p.priority}</td>
+                          <td>{p.startTime !== null ? p.startTime : '-'}</td>
+                          <td>{p.completionTime !== null ? p.completionTime : '-'}</td>
+                          <td>{p.turnaroundTime !== null ? p.turnaroundTime : '-'}</td>
+                          <td>{p.waitingTime !== null ? p.waitingTime : '-'}</td>
+                          <td>{p.responseTime !== null ? p.responseTime : '-'}</td>
                           <td>
                             <span className={`proc-status-badge status-${p.status.toLowerCase()}`}>
                               {p.status}
@@ -299,6 +451,50 @@ function App() {
           </div>
         </section>
 
+        {/* ── SCHEDULING RESULTS & TIMELINE ── */}
+        {metrics && (
+          <section className="results-section">
+            <h2 className="section-title">FCFS Scheduling Result</h2>
+
+            <div className="results-grid">
+              {/* Summary Metrics Card */}
+              <div className="glass-card result-summary-card">
+                <h3 className="result-card-title">Performance Metrics</h3>
+                <div className="metrics-list">
+                  <div className="metric-row">
+                    <span className="metric-label">Average Waiting Time</span>
+                    <span className="metric-val highlight-green">{metrics.avgWaitingTime}</span>
+                  </div>
+                  <div className="metric-row">
+                    <span className="metric-label">Average Turnaround Time</span>
+                    <span className="metric-val highlight-cyan">{metrics.avgTurnaroundTime}</span>
+                  </div>
+                  <div className="metric-row">
+                    <span className="metric-label">Average Response Time</span>
+                    <span className="metric-val highlight-purple">{metrics.avgResponseTime}</span>
+                  </div>
+                </div>
+              </div>
+
+              {/* Execution Timeline Card */}
+              <div className="glass-card timeline-card">
+                <h3 className="result-card-title">Execution Timeline</h3>
+                <div className="timeline-chips">
+                  {timeline.map((seg, idx) => (
+                    <div
+                      key={idx}
+                      className={`timeline-chip ${seg.isIdle ? 'chip-idle' : 'chip-process'}`}
+                    >
+                      <span className="chip-pid">{seg.pid}</span>
+                      <span className="chip-range">{seg.start} → {seg.end}</span>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        )}
+
         {/* ── ALGORITHM CARDS ── */}
         <section id="algorithms" className="algo-section">
           <h2 className="section-title">Scheduling Algorithms</h2>
@@ -323,7 +519,7 @@ function App() {
             <div className="status-icon">🚀</div>
             <div>
               <h2 className="status-title">Scheduling Engine</h2>
-              <p className="status-label">Coming Next</p>
+              <p className="status-label">FCFS Active &bull; More Coming Next</p>
             </div>
           </div>
         </section>

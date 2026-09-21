@@ -592,6 +592,61 @@ nav {
   padding: 0.6rem 1.2rem;
 }
 
+/* Algorithm Controls inside form */
+.algo-control-box {
+  margin-top: 1.25rem;
+  padding-top: 1.15rem;
+  border-top: 1px solid rgba(100, 120, 180, 0.15);
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+}
+
+.algo-select-label {
+  font-size: 0.78rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--text-secondary);
+}
+
+.algo-dropdown {
+  background: rgba(10, 16, 34, 0.85);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  padding: 0.6rem 0.85rem;
+  font-size: 0.88rem;
+  font-family: var(--font-sans);
+  color: var(--text-primary);
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.25s;
+}
+
+.algo-dropdown:focus {
+  border-color: var(--accent-start);
+}
+
+.btn-run-algo {
+  border: none;
+  border-radius: var(--radius-sm);
+  padding: 0.7rem 1.2rem;
+  font-size: 0.92rem;
+  font-weight: 700;
+  font-family: var(--font-sans);
+  background: linear-gradient(135deg, #10b981, #06b6d4);
+  color: #fff;
+  cursor: pointer;
+  box-shadow: 0 4px 16px -3px rgba(16, 185, 129, 0.35);
+  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  margin-top: 0.25rem;
+}
+
+.btn-run-algo:hover {
+  transform: translateY(-2px);
+  box-shadow: 0 6px 20px -3px rgba(16, 185, 129, 0.45);
+}
+
 /* ── Process Count Badge ── */
 .pm-count {
   display: inline-flex;
@@ -756,7 +811,121 @@ nav {
 }
 
 /* ═══════════════════════════════════════════
-   6. PROJECT STATUS
+   6. SCHEDULING RESULTS & TIMELINE
+   ═══════════════════════════════════════════ */
+.results-section {
+  animation: fadeUp 600ms ease both;
+}
+
+.results-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 1.25rem;
+}
+
+.result-summary-card,
+.timeline-card {
+  padding: 1.5rem;
+}
+
+.result-card-title {
+  font-size: 1.05rem;
+  font-weight: 700;
+  margin-bottom: 1.15rem;
+  letter-spacing: -0.01em;
+}
+
+.metrics-list {
+  display: flex;
+  flex-direction: column;
+  gap: 0.85rem;
+}
+
+.metric-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 0.65rem 0.85rem;
+  background: rgba(10, 16, 34, 0.65);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.metric-label {
+  font-size: 0.85rem;
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+.metric-val {
+  font-family: var(--font-mono);
+  font-size: 1.15rem;
+  font-weight: 700;
+}
+
+.highlight-green {
+  color: var(--green);
+}
+
+.highlight-cyan {
+  color: var(--accent-end);
+}
+
+.highlight-purple {
+  color: #c084fc;
+}
+
+/* Timeline Chips */
+.timeline-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.65rem;
+  align-items: center;
+}
+
+.timeline-chip {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  padding: 0.55rem 0.9rem;
+  border-radius: var(--radius-sm);
+  font-family: var(--font-mono);
+  transition: transform 0.2s;
+}
+
+.timeline-chip:hover {
+  transform: translateY(-2px);
+}
+
+.chip-process {
+  background: rgba(99, 102, 241, 0.15);
+  border: 1px solid rgba(99, 102, 241, 0.35);
+}
+
+.chip-idle {
+  background: rgba(148, 163, 184, 0.1);
+  border: 1px dashed rgba(148, 163, 184, 0.3);
+}
+
+.chip-pid {
+  font-weight: 800;
+  font-size: 0.95rem;
+  color: #a5b4fc;
+}
+
+.chip-idle .chip-pid {
+  color: var(--text-muted);
+}
+
+.chip-range {
+  font-size: 0.78rem;
+  color: var(--text-secondary);
+  margin-top: 0.15rem;
+}
+
+/* ═══════════════════════════════════════════
+   7. PROJECT STATUS
    ═══════════════════════════════════════════ */
 .status-section {
   padding: 2rem;
@@ -872,6 +1041,10 @@ nav {
   }
 
   .pm-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .results-grid {
     grid-template-columns: 1fr;
   }
 }
