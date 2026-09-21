@@ -788,15 +788,37 @@ function App() {
     }
   }
 
+  const getProcessRemainingTime = (p) => {
+    if (timeline.length === 0) return p.burstTime
+    let executed = 0
+    for (const seg of timeline) {
+      if (seg.pid === p.pid) {
+        if (simTime >= seg.end) {
+          executed += seg.end - seg.start
+        } else if (simTime > seg.start && simTime < seg.end) {
+          executed += simTime - seg.start
+        }
+      }
+    }
+    return Math.max(0, p.burstTime - executed)
+  }
+
   const getProcessLiveStatus = (p) => {
-    if (timeline.length === 0) return p.status
+    if (timeline.length === 0) return p.status || 'NEW'
     if (simTime < p.arrivalTime) return 'NEW'
     if (p.completionTime !== null && simTime >= p.completionTime) return 'COMPLETED'
     if (p.pid === currentRunningPid) return 'RUNNING'
     return 'READY'
   }
 
-  const readyQueueProcesses = processes.filter((p) => getProcessLiveStatus(p) === 'READY')
+  const runningProcess = processes.find((p) => p.pid === currentRunningPid)
+  const runningRemaining =
+    runningProcess ? getProcessRemainingTime(runningProcess) : null
+
+  const newProcesses = processes.filter((p) => getProcessLiveStatus(p) === 'NEW')
+  const readyProcesses = processes.filter((p) => getProcessLiveStatus(p) === 'READY')
+  const runningProcesses = processes.filter((p) => getProcessLiveStatus(p) === 'RUNNING')
+  const completedProcessesList = processes.filter((p) => getProcessLiveStatus(p) === 'COMPLETED')
 
   return (
     <div className="app-shell">
@@ -838,7 +860,7 @@ function App() {
 
         {/* ── CPU VISUALIZATION & INTERACTIVE CONTROLS ── */}
         <section id="simulator" className="cpu-section">
-          <h2 className="section-title">CPU Visualization &amp; Live Simulation</h2>
+          <h2 className="section-title">CPU &amp; Process State Visualizer</h2>
 
           {/* Interactive Controls Bar */}
           <div className="sim-controls-panel glass-card">
@@ -897,18 +919,19 @@ function App() {
           </div>
 
           <div className="cpu-vis-wrapper">
+            {/* CPU Panel */}
             <div className="cpu-block glass-card">
               <div className="cpu-label">CPU ⚡</div>
               <div className="cpu-process running-pulse">
                 {timeline.length > 0 ? (
                   isCompletedAll ? (
-                    <>
-                      ALL COMPLETED
-                      <span className="status-badge status-completed">DONE</span>
-                    </>
+                    <div className="cpu-state-box">
+                      <span className="cpu-pid-highlight">ALL DONE</span>
+                      <span className="status-badge status-completed">COMPLETED</span>
+                    </div>
                   ) : currentRunningPid === 'IDLE' ? (
-                    <>
-                      CPU IDLE
+                    <div className="cpu-state-box">
+                      <span className="cpu-pid-highlight" style={{ color: 'var(--amber)' }}>CPU IDLE</span>
                       <span
                         className="status-badge"
                         style={{
@@ -919,19 +942,39 @@ function App() {
                       >
                         IDLE
                       </span>
-                    </>
+                    </div>
                   ) : (
-                    <>
-                      {currentRunningPid} RUNNING
+                    <div className="cpu-state-box">
+                      <span className="cpu-pid-highlight">{currentRunningPid}</span>
                       <span className="status-badge">RUNNING</span>
-                    </>
+                    </div>
                   )
                 ) : (
-                  <>
-                    P1 RUNNING
+                  <div className="cpu-state-box">
+                    <span className="cpu-pid-highlight">{processes.length > 0 ? processes[0].pid : 'P1'}</span>
                     <span className="status-badge">STANDBY</span>
-                  </>
+                  </div>
                 )}
+              </div>
+
+              {/* CPU Live Stats */}
+              <div className="cpu-info-grid">
+                <div className="cpu-info-col">
+                  <span className="cpu-info-lbl">Current Time</span>
+                  <span className="cpu-info-data">{simTime}</span>
+                </div>
+                <div className="cpu-info-col">
+                  <span className="cpu-info-lbl">Remaining</span>
+                  <span className="cpu-info-data highlight-green">
+                    {runningRemaining !== null
+                      ? `${runningRemaining} units`
+                      : timeline.length > 0
+                        ? '-'
+                        : processes.length > 0
+                          ? `${processes[0].burstTime} units`
+                          : '-'}
+                  </span>
+                </div>
               </div>
             </div>
 
@@ -940,15 +983,16 @@ function App() {
               <span className="connector-arrow">▼</span>
             </div>
 
+            {/* Ready Queue Panel */}
             <div className="queue-block glass-card">
               <div className="queue-label">READY QUEUE</div>
               <div className="queue-items">
                 {timeline.length > 0 ? (
-                  readyQueueProcesses.length > 0 ? (
-                    readyQueueProcesses.map((p, idx) => (
+                  readyProcesses.length > 0 ? (
+                    readyProcesses.map((p, idx) => (
                       <span key={p.pid} style={{ display: 'inline-flex', alignItems: 'center', gap: '0.5rem' }}>
                         <span className="q-item">{p.pid}</span>
-                        {idx < readyQueueProcesses.length - 1 && <span className="q-arrow">→</span>}
+                        {idx < readyProcesses.length - 1 && <span className="q-arrow">→</span>}
                       </span>
                     ))
                   ) : (
@@ -972,6 +1016,97 @@ function App() {
                     <span className="q-item">P1</span>
                   </>
                 )}
+              </div>
+            </div>
+          </div>
+
+          {/* ── PROCESS STATES CATEGORIES PANEL ── */}
+          <div className="glass-card process-states-panel">
+            <h3 className="result-card-title">Process States</h3>
+            <div className="state-categories-grid">
+              {/* NEW */}
+              <div className="state-category-column category-new">
+                <div className="state-cat-header">
+                  <span className="state-cat-badge badge-new">NEW</span>
+                  <span className="state-cat-count">{newProcesses.length}</span>
+                </div>
+                <div className="state-chips-container">
+                  {newProcesses.length > 0 ? (
+                    newProcesses.map((p) => (
+                      <div key={p.pid} className="state-proc-card card-new">
+                        <span className="state-card-pid">{p.pid}</span>
+                        <span className="state-card-sub">AT: {p.arrivalTime}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="state-none-text">None</span>
+                  )}
+                </div>
+              </div>
+
+              {/* READY */}
+              <div className="state-category-column category-ready">
+                <div className="state-cat-header">
+                  <span className="state-cat-badge badge-ready">READY</span>
+                  <span className="state-cat-count">{readyProcesses.length}</span>
+                </div>
+                <div className="state-chips-container">
+                  {readyProcesses.length > 0 ? (
+                    readyProcesses.map((p) => (
+                      <div key={p.pid} className="state-proc-card card-ready">
+                        <span className="state-card-pid">{p.pid}</span>
+                        <span className="state-card-sub">Rem: {getProcessRemainingTime(p)}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="state-none-text">None</span>
+                  )}
+                </div>
+              </div>
+
+              {/* RUNNING */}
+              <div className="state-category-column category-running">
+                <div className="state-cat-header">
+                  <span className="state-cat-badge badge-running">RUNNING</span>
+                  <span className="state-cat-count">{runningProcesses.length}</span>
+                </div>
+                <div className="state-chips-container">
+                  {runningProcesses.length > 0 ? (
+                    runningProcesses.map((p) => (
+                      <div key={p.pid} className="state-proc-card card-running running-pulse">
+                        <span className="state-card-pid">{p.pid}</span>
+                        <span className="state-card-sub">RUNNING</span>
+                        <span className="state-card-meta">Rem: {getProcessRemainingTime(p)}</span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="state-none-text">
+                      {timeline.length > 0 && currentRunningPid === 'IDLE' ? 'CPU IDLE' : 'None'}
+                    </span>
+                  )}
+                </div>
+              </div>
+
+              {/* COMPLETED */}
+              <div className="state-category-column category-completed">
+                <div className="state-cat-header">
+                  <span className="state-cat-badge badge-completed">COMPLETED</span>
+                  <span className="state-cat-count">{completedProcessesList.length}</span>
+                </div>
+                <div className="state-chips-container">
+                  {completedProcessesList.length > 0 ? (
+                    completedProcessesList.map((p) => (
+                      <div key={p.pid} className="state-proc-card card-completed">
+                        <span className="state-card-pid">{p.pid}</span>
+                        <span className="state-card-sub">
+                          {p.completionTime !== null ? `CT: ${p.completionTime}` : 'Done'}
+                        </span>
+                      </div>
+                    ))
+                  ) : (
+                    <span className="state-none-text">None</span>
+                  )}
+                </div>
               </div>
             </div>
           </div>
